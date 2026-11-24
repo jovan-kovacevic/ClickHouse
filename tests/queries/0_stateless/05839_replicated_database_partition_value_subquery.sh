@@ -6,8 +6,9 @@ CUR_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 . "$CUR_DIR"/../shell_config.sh
 
 # A partition value may be an expression with a scalar subquery, which is evaluated where the command is executed. The
-# replicas of a `Replicated` database execute an `ALTER` without the user, so the replica the query is submitted to must
-# execute its own copy as the user, and the subquery must need the grants it needs in a local database.
+# replicas of a `Replicated` database execute an `ALTER` without the user, so such a value is evaluated as the user before
+# the query is replicated, the subquery needs the grants it needs in a local database, and the other replicas get the ID of
+# the partition instead of the subquery.
 
 db_r="${CLICKHOUSE_DATABASE}_r"
 db_s="${CLICKHOUSE_DATABASE}_s"
@@ -62,6 +63,32 @@ ${CLICKHOUSE_CLIENT} --user "${user}" --distributed_ddl_output_mode none --query
 partitions src
 partitions dst
 
+echo "-- the replicated queries have the ID of the partition, and the refused ones are not replicated"
+${CLICKHOUSE_CLIENT} --query "
+    SELECT countIf(value LIKE '%MOVE PARTITION ID %'), countIf(value LIKE '%secret%')
+    FROM system.zookeeper WHERE path = '/test/${CLICKHOUSE_TEST_ZOOKEEPER_PREFIX}/${db_r}/log'"
+
+echo "-- ATTACH PARTITION FROM a table with another partition key: the value is a partition of the source table"
+${CLICKHOUSE_CLIENT} --distributed_ddl_output_mode none <<SQL
+CREATE TABLE ${db_r}.daily (d Date, v String) ENGINE = MergeTree PARTITION BY d ORDER BY v;
+CREATE TABLE ${db_r}.monthly (d Date, v String) ENGINE = MergeTree PARTITION BY toYYYYMM(d) ORDER BY v;
+INSERT INTO ${db_r}.daily VALUES ('2024-01-01', 'a'), ('2024-01-02', 'b');
+ALTER TABLE ${db_r}.monthly ATTACH PARTITION tuple(toDate('2024-01-01') + 0) FROM ${db_r}.daily, DROP PARTITION 999999;
+SQL
+${CLICKHOUSE_CLIENT} --query "SELECT groupArray(v) FROM (SELECT v FROM ${db_r}.monthly ORDER BY v)"
+
+echo "-- a table named without a database in the value is the one of the database of the altered table, as on the replicas"
+${CLICKHOUSE_CLIENT} --distributed_ddl_output_mode none <<SQL
+CREATE TABLE ${db_s}.selector (p UInt8) ENGINE = Memory;
+INSERT INTO ${db_s}.selector VALUES (2);
+CREATE TABLE ${db_r}.selector (p UInt8) ENGINE = Memory;
+INSERT INTO ${db_r}.selector VALUES (1);
+CREATE TABLE ${db_r}.selector_src (p UInt8) ENGINE = MergeTree PARTITION BY p ORDER BY p;
+CREATE TABLE ${db_r}.selector_dst AS ${db_r}.selector_src;
+INSERT INTO ${db_r}.selector_src VALUES (1), (2);
+SQL
+${CLICKHOUSE_CLIENT} --distributed_ddl_output_mode none --query "USE ${db_s}; ALTER TABLE ${db_r}.selector_src MOVE PARTITION tuple((SELECT p FROM selector LIMIT 1)) TO TABLE ${db_r}.selector_dst"
+partitions selector_dst
 echo "-- an ALTER of the structure"
 ${CLICKHOUSE_CLIENT} --user "${user}" --distributed_ddl_output_mode none --query "ALTER TABLE ${db_r}.src ADD COLUMN c UInt8" && echo "OK"
 ${CLICKHOUSE_CLIENT} --query "SELECT name FROM system.columns WHERE database = '${db_r}' AND table = 'src' ORDER BY position"
