@@ -57,6 +57,7 @@
 #include <Parsers/ASTQualifiedAsterisk.h>
 #include <Parsers/ASTSelectIntersectExceptQuery.h>
 #include <Parsers/ASTSelectWithUnionQuery.h>
+#include <Parsers/ASTWithElement.h>
 #include <Parsers/ExpressionListParsers.h>
 #include <Parsers/parseQuery.h>
 
@@ -91,6 +92,7 @@
 #include <Interpreters/InterpreterInsertQuery.h>
 #include <Interpreters/InterpreterRenameQuery.h>
 #include <Interpreters/AddDefaultDatabaseVisitor.h>
+#include <Common/VectorWithMemoryTracking.h>
 #include <Interpreters/parseColumnsListForTableFunction.h>
 #include <Interpreters/TemporaryReplaceTableName.h>
 
@@ -4677,18 +4679,75 @@ void InterpreterCreateQuery::prepareOnClusterQuery(ASTCreateQuery & create, Cont
                         "Run the CREATE query on each host instead");
 }
 
+namespace
+{
+
+/// The names of the common table expressions of a query, which a name without a database may stand for instead of a table.
+void collectWithElementNames(const IAST & ast, NameSet & names)
+{
+    if (const auto * with_element = ast.as<ASTWithElement>())
+    {
+        names.insert(with_element->name);
+    }
+    for (const auto & child : ast.children)
+    {
+        collectWithElementNames(*child, names);
+    }
+}
+
+/// The tables that a query names, as written: the database of a name without one is empty. The name of a common table
+/// expression is not one.
+void collectTableIdentifiers(const IAST & ast, const NameSet & with_element_names, VectorWithMemoryTracking<StorageID> & tables)
+{
+    if (const auto * identifier = ast.as<ASTTableIdentifier>())
+    {
+        auto table_id = identifier->getTableId();
+        if (!table_id.database_name.empty() || !with_element_names.contains(table_id.table_name))
+        {
+            tables.push_back(std::move(table_id));
+        }
+    }
+    for (const auto & child : ast.children)
+    {
+        collectTableIdentifiers(*child, with_element_names, tables);
+    }
+}
+
+}
+
 BlockIO InterpreterCreateQuery::executeQueryOnCluster(ASTCreateQuery & create)
 {
     prepareOnClusterQuery(create, getContext(), create.cluster);
     DDLQueryOnClusterParams params;
     params.access_to_check = getRequiredAccess();
-    params.additional_access_check = [captured_query_ptr = query_ptr](const String &, bool throw_if_unresolved)
+    params.additional_access_check
+        = [captured_query_ptr = query_ptr, context = getContext()](const String & cluster_default_database, bool throw_if_unresolved)
     {
         /// `throw_if_unresolved` means the hosts do not run the query as this user.
         if (!throw_if_unresolved)
             return;
 
         const auto & captured_create = captured_query_ptr->as<const ASTCreateQuery &>();
+
+        /// The hosts analyze and execute the query of `CREATE ... AS SELECT` or of a view without the user, and resolve an
+        /// `Alias` in it with their own catalog, where it may have another target. So it is refused, as the other queries
+        /// through an `Alias` with `ON CLUSTER` are (see `StorageAlias::checkTargetChainAccessIfAlias`).
+        if (captured_create.select)
+        {
+            NameSet with_element_names;
+            collectWithElementNames(*captured_create.select, with_element_names);
+            VectorWithMemoryTracking<StorageID> tables;
+            collectTableIdentifiers(*captured_create.select, with_element_names, tables);
+            for (auto & table_id : tables)
+            {
+                if (table_id.database_name.empty())
+                {
+                    table_id.database_name = cluster_default_database.empty() ? context->getCurrentDatabase() : cluster_default_database;
+                }
+                StorageAlias::checkTargetChainAccessIfAlias(table_id, context, AccessType::SELECT, /* workers_run_without_user = */ true);
+            }
+        }
+
         if (!captured_create.columns_list || !captured_create.columns_list->indices)
             return;
 
