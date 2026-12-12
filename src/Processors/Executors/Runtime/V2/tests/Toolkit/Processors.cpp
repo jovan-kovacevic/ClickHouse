@@ -154,7 +154,7 @@ private:
 
 SharedHeader makeHeader()
 {
-    return std::make_shared<const Block>(Block{ColumnWithTypeAndName(ColumnUInt64::create(), std::make_shared<DataTypeUInt64>(), "value")});
+    return std::make_shared<const Block>(Block{ColumnWithTypeAndName(ColumnUInt64::create(), make_intrusive<DataTypeUInt64>(), "value")});
 }
 
 Chunk makeChunk(UInt64 value)
