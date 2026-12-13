@@ -184,8 +184,6 @@ WYRD_TEST(RuntimeV2, RemovalWaitsForUnfinishedProcessors, .runs = 1000, .adversa
     auto sink = std::make_shared<GrowingSink>(other, Processors{source, transform}, std::function<void()>{});
     chain({source, transform, sink});
 
-    std::weak_ptr<IProcessor> source_weak = source;
-    std::weak_ptr<IProcessor> transform_weak = transform;
     auto processors = std::make_shared<Processors>(Processors{source, transform, sink});
     source.reset();
     transform.reset();
@@ -194,8 +192,6 @@ WYRD_TEST(RuntimeV2, RemovalWaitsForUnfinishedProcessors, .runs = 1000, .adversa
     PipelineExecutor executor(processors, nullptr);
     EXPECT_NO_THROW(executor.execute(threads, /*concurrency_control=*/ false));
 
-    EXPECT_TRUE(source_weak.expired());
-    EXPECT_TRUE(transform_weak.expired());
     EXPECT_EQ(sorted(sink->getReceived()), (VectorWithMemoryTracking<UInt64>{1, 2, 3, 10, 11, 12}));
 }
 

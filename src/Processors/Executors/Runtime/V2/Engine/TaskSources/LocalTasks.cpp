@@ -1,5 +1,6 @@
 #include <Processors/Executors/Runtime/V2/Engine/TaskSources/LocalTasks.h>
 #include <Common/Wyrd/Facade/SpinWait.h>
+#include <base/defines.h>
 
 #include <fmt/format.h>
 
@@ -33,7 +34,7 @@ UInt64 packBounds(Bounds bounds)
     return std::bit_cast<UInt64>(bounds);
 }
 
-Int32 signedDifference(UInt32 lhs, UInt32 rhs)
+Int32 NO_SANITIZE_UNSIGNED_OVERFLOW signedDifference(UInt32 lhs, UInt32 rhs)
 {
     return std::bit_cast<Int32>(lhs - rhs);
 }
@@ -58,7 +59,7 @@ LocalTasks::LocalTasks(std::string name)
         Wyrd::setName(buffer[index].value, "{}.slot[{}]", name, index);
 }
 
-UInt32 LocalTasks::pushMany(std::span<ExecutingProcessor * const> many)
+UInt32 NO_SANITIZE_UNSIGNED_OVERFLOW LocalTasks::pushMany(std::span<ExecutingProcessor * const> many)
 {
     const UInt32 current_head = head.load();
     const auto [tail, taken] = unpackBounds(bounds.load());
@@ -70,7 +71,7 @@ UInt32 LocalTasks::pushMany(std::span<ExecutingProcessor * const> many)
     return count;
 }
 
-ExecutingProcessor * LocalTasks::pop()
+ExecutingProcessor * NO_SANITIZE_UNSIGNED_OVERFLOW LocalTasks::pop()
 {
     const UInt32 new_head = head.load() - 1;
     head.store(new_head);
@@ -119,7 +120,7 @@ ExecutingProcessor * LocalTasks::pop()
     }
 }
 
-UInt32 LocalTasks::steal(std::span<ExecutingProcessor *> out)
+UInt32 NO_SANITIZE_UNSIGNED_OVERFLOW LocalTasks::steal(std::span<ExecutingProcessor *> out)
 {
     /// Try lock steal range.
     Wyrd::SpinWait spin_wait;
