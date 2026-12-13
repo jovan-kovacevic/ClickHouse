@@ -13,12 +13,12 @@ struct ExecutingProcessor;
 
 /// Connects a port to the execution state of its processor, so that changes of the port are noticed.
 template <class PortT>
-class RoundUpdatesChannel
+class UpdatesChannel
 {
 public:
-    RoundUpdatesChannel() = default;
-    RoundUpdatesChannel(const RoundUpdatesChannel & other);
-    RoundUpdatesChannel & operator=(const RoundUpdatesChannel &) = delete;
+    UpdatesChannel() = default;
+    UpdatesChannel(const UpdatesChannel & other);
+    UpdatesChannel & operator=(const UpdatesChannel &) = delete;
 
     void connect(ExecutingProcessor & owner_, PortT & port_);
     void disconnect();
@@ -34,8 +34,8 @@ private:
     bool in_round_updates = false;
 };
 
-extern template class RoundUpdatesChannel<InputPort>;
-extern template class RoundUpdatesChannel<OutputPort>;
+extern template class UpdatesChannel<InputPort>;
+extern template class UpdatesChannel<OutputPort>;
 
 }
 

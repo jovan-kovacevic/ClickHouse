@@ -11,6 +11,23 @@ namespace Runtime::V2
 
 static UpdateInboxEntry bottom;
 
+namespace
+{
+
+void unlink(UpdateInboxEntry *& head, UpdateInboxEntry & entry)
+{
+    for (UpdateInboxEntry ** link = &head; *link != &bottom; link = &(*link)->next)
+    {
+        if (*link == &entry)
+        {
+            *link = std::exchange(entry.next, nullptr);
+            return;
+        }
+    }
+}
+
+}
+
 UpdateInbox::UpdateInbox()
     : inputs(&bottom)
     , outputs(&bottom)
@@ -42,6 +59,16 @@ void UpdateInbox::push(OutputPort & port)
 
     port.next = outputs;
     outputs = &port;
+}
+
+void UpdateInbox::remove(InputPort & port)
+{
+    unlink(inputs, port);
+}
+
+void UpdateInbox::remove(OutputPort & port)
+{
+    unlink(outputs, port);
 }
 
 void UpdateInbox::drain(IProcessor::UpdatedInputPorts & inputs_out, IProcessor::UpdatedOutputPorts & outputs_out)

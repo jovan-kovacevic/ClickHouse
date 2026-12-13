@@ -14,7 +14,7 @@ void RoundUpdates::drain(VectorWithMemoryTracking<PortT *> & ports, VectorWithMe
     ports_out.swap(ports);
 
     for (auto * port : ports_out)
-        port->getRoundUpdatesChannel().markDrained();
+        port->getUpdatesChannel().markDrained();
 }
 
 void RoundUpdates::push(InputPort & port)

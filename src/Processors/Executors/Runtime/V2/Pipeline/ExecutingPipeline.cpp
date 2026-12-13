@@ -49,11 +49,11 @@ void checkNeighboursHaveChannels(ExecutingProcessor & executing)
     if constexpr (checks_enabled)
     {
         for (auto & input : executing.processor->getInputs())
-            if (input.isConnected() && !input.getOutputPort().getRoundUpdatesChannel().isConnected())
+            if (input.isConnected() && !input.getOutputPort().getUpdatesChannel().isConnected())
                 Wyrd::abort("Processor {} got a connected output port from a pipeline update of another processor", input.getOutputPort().getProcessor().getUniqID());
 
         for (auto & output : executing.processor->getOutputs())
-            if (output.isConnected() && !output.getInputPort().getRoundUpdatesChannel().isConnected())
+            if (output.isConnected() && !output.getInputPort().getUpdatesChannel().isConnected())
                 Wyrd::abort("Processor {} got a connected input port from a pipeline update of another processor", output.getInputPort().getProcessor().getUniqID());
     }
 }
@@ -107,21 +107,21 @@ void connectPorts(const Records & records, ExecutingProcessor & executing)
 {
     for (auto & input : executing.processor->getInputs())
     {
-        if (!input.isConnected() || input.getRoundUpdatesChannel().isConnected())
+        if (!input.isConnected() || input.getUpdatesChannel().isConnected())
             continue;
 
         checkNeighbourIsKnown(records, executing, input.getOutputPort(), "input");
-        input.getRoundUpdatesChannel().connect(executing, input);
+        input.getUpdatesChannel().connect(executing, input);
         executing.incoming_updates.push(input);
     }
 
     for (auto & output : executing.processor->getOutputs())
     {
-        if (!output.isConnected() || output.getRoundUpdatesChannel().isConnected())
+        if (!output.isConnected() || output.getUpdatesChannel().isConnected())
             continue;
 
         checkNeighbourIsKnown(records, executing, output.getInputPort(), "output");
-        output.getRoundUpdatesChannel().connect(executing, output);
+        output.getUpdatesChannel().connect(executing, output);
         executing.incoming_updates.push(output);
     }
 }
@@ -129,10 +129,10 @@ void connectPorts(const Records & records, ExecutingProcessor & executing)
 void disconnectPorts(IProcessor & processor)
 {
     for (auto & input : processor.getInputs())
-        input.getRoundUpdatesChannel().disconnect();
+        input.getUpdatesChannel().disconnect();
 
     for (auto & output : processor.getOutputs())
-        output.getRoundUpdatesChannel().disconnect();
+        output.getUpdatesChannel().disconnect();
 }
 
 String dumpPipeline(const Processors & processors, const Records & records)

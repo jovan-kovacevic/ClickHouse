@@ -21,6 +21,8 @@ public:
 
     void push(InputPort & port);
     void push(OutputPort & port);
+    void remove(InputPort & port);
+    void remove(OutputPort & port);
     void drain(IProcessor::UpdatedInputPorts & inputs_out, IProcessor::UpdatedOutputPorts & outputs_out);
 
 private:

@@ -1,4 +1,4 @@
-#include <Processors/Executors/Runtime/V2/Pipeline/Updates/RoundUpdatesChannel.h>
+#include <Processors/Executors/Runtime/V2/Pipeline/Updates/UpdatesChannel.h>
 #include <Processors/Executors/Runtime/V2/Pipeline/ExecutingProcessor.h>
 #include <Processors/Port.h>
 #include <Common/Wyrd/Facade/Invariants.h>
@@ -10,14 +10,14 @@ namespace Runtime::V2
 {
 
 template <class PortT>
-RoundUpdatesChannel<PortT>::RoundUpdatesChannel(const RoundUpdatesChannel & other)
+UpdatesChannel<PortT>::UpdatesChannel(const UpdatesChannel & other)
 {
     if (other.isConnected())
         Wyrd::abort("Cannot copy a port with a connected update channel");
 }
 
 template <class PortT>
-void RoundUpdatesChannel<PortT>::connect(ExecutingProcessor & owner_, PortT & port_)
+void UpdatesChannel<PortT>::connect(ExecutingProcessor & owner_, PortT & port_)
 {
     if (isConnected())
         Wyrd::abort("Update channel is already connected");
@@ -27,20 +27,23 @@ void RoundUpdatesChannel<PortT>::connect(ExecutingProcessor & owner_, PortT & po
 }
 
 template <class PortT>
-void RoundUpdatesChannel<PortT>::disconnect()
+void UpdatesChannel<PortT>::disconnect()
 {
+    if (owner)
+        owner->incoming_updates.remove(*port);
+
     port = nullptr;
     owner = nullptr;
 }
 
 template <class PortT>
-bool RoundUpdatesChannel<PortT>::isConnected() const
+bool UpdatesChannel<PortT>::isConnected() const
 {
     return owner != nullptr;
 }
 
 template <class PortT>
-ExecutingProcessor & RoundUpdatesChannel<PortT>::getOwner() const
+ExecutingProcessor & UpdatesChannel<PortT>::getOwner() const
 {
     if (!isConnected())
         Wyrd::abort("Update channel is not connected: the port was connected outside a pipeline update");
@@ -49,7 +52,7 @@ ExecutingProcessor & RoundUpdatesChannel<PortT>::getOwner() const
 }
 
 template <class PortT>
-void RoundUpdatesChannel<PortT>::notifyChanges()
+void UpdatesChannel<PortT>::notifyChanges()
 {
     if (!owner || in_round_updates)
         return;
@@ -59,13 +62,13 @@ void RoundUpdatesChannel<PortT>::notifyChanges()
 }
 
 template <class PortT>
-void RoundUpdatesChannel<PortT>::markDrained()
+void UpdatesChannel<PortT>::markDrained()
 {
     in_round_updates = false;
 }
 
-template class RoundUpdatesChannel<InputPort>;
-template class RoundUpdatesChannel<OutputPort>;
+template class UpdatesChannel<InputPort>;
+template class UpdatesChannel<OutputPort>;
 
 }
 

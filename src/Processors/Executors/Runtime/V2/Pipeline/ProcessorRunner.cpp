@@ -151,7 +151,7 @@ void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & picked)
 template <class PortT>
 void ProcessorRunner::visitNeighbour(PortT & neighbour)
 {
-    ExecutingProcessor & owner = neighbour.getRoundUpdatesChannel().getOwner();
+    ExecutingProcessor & owner = neighbour.getUpdatesChannel().getOwner();
     if (owner.stage.load() == ExecutingProcessor::Stage::Finished)
         return;
 
