@@ -113,9 +113,7 @@ void PipelineExecutor::finish()
             return;
     }
 
-    for (const auto & processor : *processors)
-        reportReadProgress(options, *processor);
-
+    reportReadProgress(options, *processors);
     syncMemoryReservation(options);
     pipeline->finish();
     pool->release();

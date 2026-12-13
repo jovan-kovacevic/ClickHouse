@@ -30,7 +30,9 @@ struct ExecutionOptions
 };
 
 ExecutionOptions makeExecutionOptions(QueryStatusPtr process_list_element);
+
 void reportReadProgress(const ExecutionOptions & options, IProcessor & processor);
+void reportReadProgress(const ExecutionOptions & options, Processors & processors);
 
 }
 

@@ -50,6 +50,12 @@ void reportReadProgress(const ExecutionOptions & options, IProcessor & processor
             processor.cancel();
 }
 
+void reportReadProgress(const ExecutionOptions & options, Processors & processors)
+{
+    for (const auto & processor : processors)
+        reportReadProgress(options, *processor);
+}
+
 }
 
 }
