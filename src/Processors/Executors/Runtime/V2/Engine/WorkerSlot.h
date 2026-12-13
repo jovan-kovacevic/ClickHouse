@@ -11,6 +11,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// The CPU slot of a running worker; tells the worker when to stop and give the slot back.
 class WorkerSlot
 {
 public:

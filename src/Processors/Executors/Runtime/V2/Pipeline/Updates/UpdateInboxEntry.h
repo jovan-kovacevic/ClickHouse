@@ -6,6 +6,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Lets a port be put into `UpdateInbox`.
 struct UpdateInboxEntry
 {
     UpdateInboxEntry() = default;

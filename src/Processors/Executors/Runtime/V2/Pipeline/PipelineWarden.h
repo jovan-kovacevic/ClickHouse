@@ -13,6 +13,7 @@ namespace Runtime::V2
 
 class PipelineWarden;
 
+/// The access of one thread to the pipeline, given by `PipelineWarden`.
 class PipelineAccessor
 {
 public:
@@ -28,6 +29,7 @@ private:
     alignas(2 * CH_CACHE_LINE_SIZE) Wyrd::Atomic<UInt32> is_shared = 0;
 };
 
+/// Lets many threads work with the pipeline at once and one thread change it alone.
 class PipelineWarden
 {
 public:

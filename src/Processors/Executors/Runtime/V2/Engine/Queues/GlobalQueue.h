@@ -13,6 +13,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Processors ready for their next step that any worker may take.
 class GlobalQueue
 {
 public:

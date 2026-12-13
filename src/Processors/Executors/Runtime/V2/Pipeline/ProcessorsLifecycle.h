@@ -14,6 +14,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Decides when processors submitted for removal may leave the pipeline.
 class ProcessorsLifecycle
 {
     struct Group

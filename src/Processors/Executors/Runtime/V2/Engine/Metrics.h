@@ -8,6 +8,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Counters of what the workers of one execution did.
 struct Metrics
 {
     UInt64 async_picks = 0;

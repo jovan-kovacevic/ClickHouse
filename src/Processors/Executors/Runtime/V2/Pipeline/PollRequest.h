@@ -10,6 +10,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// The event a processor waits for before its next step.
 struct PollRequest
 {
     ExecutingProcessor * processor = nullptr;

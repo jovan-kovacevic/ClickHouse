@@ -16,6 +16,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Executes one step of a processor and finds what has to be executed after it.
 class ProcessorRunner
 {
     /// Processor syscalls.

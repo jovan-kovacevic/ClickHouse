@@ -15,6 +15,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Makes processors spill their data when the query has to free memory.
 class ProcessorsSpiller
 {
 public:

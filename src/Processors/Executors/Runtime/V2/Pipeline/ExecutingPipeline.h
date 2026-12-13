@@ -16,6 +16,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// The processors under execution; the only place that adds, removes and cancels them.
 class ExecutingPipeline
 {
 public:

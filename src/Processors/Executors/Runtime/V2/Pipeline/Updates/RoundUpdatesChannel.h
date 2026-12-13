@@ -11,6 +11,7 @@ namespace Runtime::V2
 
 struct ExecutingProcessor;
 
+/// Connects a port to the execution state of its processor, so that changes of the port are noticed.
 template <class PortT>
 class RoundUpdatesChannel
 {

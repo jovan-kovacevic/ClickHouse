@@ -24,6 +24,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// The result of an attempt to put one more worker to work.
 enum class WakeOutcome : UInt8
 {
     Skipped,
@@ -33,6 +34,7 @@ enum class WakeOutcome : UInt8
     AllBusy,
 };
 
+/// The workers of one pipeline execution: starts and stops them and keeps the first failure.
 class WorkerPool
 {
     friend class Worker;

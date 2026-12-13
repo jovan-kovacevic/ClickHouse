@@ -8,6 +8,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Limits how often a periodic action runs.
 class PeriodicTimer
 {
 public:

@@ -19,6 +19,7 @@ namespace Runtime::V2
 
 class WorkerPool;
 
+/// Executes processors one step at a time: looks for a processor that is ready and runs its step.
 class Worker
 {
     /// Search.

@@ -18,6 +18,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Collects profiling data about the execution of processors.
 class ProcessorsProfiler
 {
     struct alignas(CH_CACHE_LINE_SIZE) ThreadState

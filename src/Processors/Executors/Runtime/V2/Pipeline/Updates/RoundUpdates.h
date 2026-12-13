@@ -9,6 +9,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Changes a processor made to its ports, for its neighbours to see.
 class RoundUpdates
 {
     template <class PortT>

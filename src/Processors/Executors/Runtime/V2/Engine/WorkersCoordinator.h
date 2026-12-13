@@ -15,6 +15,7 @@ namespace Runtime::V2
 
 class WorkerPool;
 
+/// Coordinates the workers: who looks for work, who sleeps, who is woken up, and when the execution is over.
 class WorkersCoordinator
 {
     [[nodiscard]] bool isFinished() const;

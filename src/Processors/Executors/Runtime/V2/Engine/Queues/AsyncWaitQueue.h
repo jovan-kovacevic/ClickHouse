@@ -21,6 +21,7 @@ namespace Runtime::V2
 
 #if defined(OS_LINUX) || defined(OS_DARWIN)
 
+/// Processors that wait for an event; returns them once the event has happened.
 class AsyncWaitQueue
 {
     class Deadlines;

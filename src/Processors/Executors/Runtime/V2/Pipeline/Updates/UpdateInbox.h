@@ -10,6 +10,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// Changes the neighbours made to the ports of a processor, for the processor to see.
 class UpdateInbox
 {
     template <class PortT>

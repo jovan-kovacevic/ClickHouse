@@ -16,6 +16,7 @@ namespace DB
 namespace Runtime::V2
 {
 
+/// The execution state of one processor of the pipeline.
 struct ExecutingProcessor
 {
     enum class Status : UInt8
