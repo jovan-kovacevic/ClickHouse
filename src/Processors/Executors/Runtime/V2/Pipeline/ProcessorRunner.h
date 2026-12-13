@@ -33,7 +33,7 @@ class ProcessorRunner
     [[nodiscard]] std::unique_lock<Wyrd::Mutex> lockRound(ExecutingProcessor & owner) const;
 
 public:
-    ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, bool is_only_runner_);
+    ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, size_t max_workers_);
 
     void run(ExecutingProcessor & picked);
     [[nodiscard]] const VectorWithMemoryTracking<ExecutingProcessor *> & getRunnable() const;
@@ -47,7 +47,7 @@ private:
     ProcessorsSpiller & spiller;
     const ExecutionOptions & options;
     const size_t worker_id;
-    const bool is_only_runner;
+    const size_t max_workers;
 
     /// Graph prepare temporary data.
     VectorWithMemoryTracking<ExecutingProcessor *> runnable;

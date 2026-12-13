@@ -11,7 +11,6 @@
 #include <Interpreters/ProcessList.h>
 
 #include <span>
-#include <utility>
 
 namespace DB
 {
@@ -62,7 +61,7 @@ Worker::Worker(WorkerPool & pool_, ProcessorsProfiler & profiler_, ProcessorsSpi
     , profiler(profiler_)
     , spiller(spiller_)
     , worker_id(worker_id_)
-    , runner(pool.pipeline, profiler, spiller, pool.options, worker_id, /*is_only_runner_=*/ pool.max_threads == 1)
+    , runner(pool.pipeline, profiler, spiller, pool.options, worker_id, pool.max_threads)
     , local_tasks(fmt::format("worker[{}].local_tasks", worker_id))
     , poll_timer(poll_period_ns)
 {
@@ -148,15 +147,8 @@ ExecutingProcessor * Worker::tryPick()
         {
             metrics.fired += fired;
             metrics.async_picks += 1;
-            requeueNextTask();
             return pickFromBatch(std::span(tmp_buffer).first(fired), /*source_not_empty=*/ false);
         }
-    }
-
-    if (next_task)
-    {
-        metrics.local_picks += 1;
-        return std::exchange(next_task, nullptr);
     }
 
     if (auto * picked = local_tasks.pop())
@@ -237,15 +229,6 @@ void Worker::pushMany(std::span<ExecutingProcessor * const> many)
     local_tasks.pushMany(many.last(kept));
 }
 
-void Worker::requeueNextTask()
-{
-    if (!next_task)
-        return;
-
-    pushMany(std::span(&next_task, 1));
-    next_task = nullptr;
-}
-
 void Worker::wakeWorker()
 {
     switch (pool.wakeWorker())
@@ -278,11 +261,7 @@ void Worker::execute(ExecutingProcessor & executing)
     runner.run(executing);
 
     const auto & runnable = runner.getRunnable();
-    if (!runnable.empty())
-    {
-        pushMany(std::span(runnable).first(runnable.size() - 1));
-        next_task = runnable.back();
-    }
+    pushMany(runnable);
 
     const auto & poll_requests = runner.getPollRequests();
     pool.async_wait_tasks.pushMany(poll_requests);
@@ -290,27 +269,15 @@ void Worker::execute(ExecutingProcessor & executing)
     const auto & finished_processors = runner.getFinishedProcessors();
     spiller.removeProcessors(finished_processors);
     pool.pipeline.recordAsFinished(finished_processors);
-    has_finished_processors = !finished_processors.empty();
 
     if (runnable.size() > 1 || spawn_is_pending)
         wakeWorker();
 }
 
-void Worker::removeFinished()
-{
-    has_finished_processors = false;
-    if (pool.pipeline.hasReadyForRemoval())
-        profiler.reportRemoved(pool.pipeline.removeReady());
-}
-
 void Worker::run(WorkerSlot & slot, std::atomic_bool * yield_flag)
 {
     while (auto * picked = pick(slot, yield_flag))
-    {
         execute(*picked);
-        if (has_finished_processors)
-            removeFinished();
-    }
 
     handOver();
 }
@@ -322,8 +289,6 @@ UInt32 Worker::steal(std::span<ExecutingProcessor *> out)
 
 void Worker::handOver()
 {
-    requeueNextTask();
-
     size_t moved = 0;
     while (local_tasks.size() > 0)
     {

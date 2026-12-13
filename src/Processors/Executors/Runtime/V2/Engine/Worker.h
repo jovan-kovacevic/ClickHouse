@@ -31,10 +31,8 @@ class Worker
 
     /// Population.
     void pushMany(std::span<ExecutingProcessor * const> many);
-    void requeueNextTask();
     void wakeWorker();
     void execute(ExecutingProcessor & executing);
-    void removeFinished();
 
 public:
     Worker(WorkerPool & pool_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, size_t worker_id_);
@@ -59,8 +57,6 @@ private:
 
     Wyrd::Atomic<UInt32> park_futex = 0;
     bool spawn_is_pending = false;
-    bool has_finished_processors = false;
-    ExecutingProcessor * next_task = nullptr;
     PeriodicTimer poll_timer;
 };
 

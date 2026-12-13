@@ -260,23 +260,23 @@ bool ProcessorRunner::prepareRound(ExecutingProcessor & owner, std::unique_lock<
     }
 }
 
-ProcessorRunner::ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, bool is_only_runner_)
+std::unique_lock<Wyrd::Mutex> ProcessorRunner::lockRound(ExecutingProcessor & owner) const
+{
+    if (max_workers == 1)
+        return std::unique_lock(owner.round_mutex, std::defer_lock);
+    else
+        return owner.lockRound();
+}
+
+ProcessorRunner::ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, size_t max_workers_)
     : pipeline(pipeline_)
     , accessor(pipeline.getAccessor())
     , profiler(profiler_)
     , spiller(spiller_)
     , options(options_)
     , worker_id(worker_id_)
-    , is_only_runner(is_only_runner_)
+    , max_workers(max_workers_)
 {
-}
-
-std::unique_lock<Wyrd::Mutex> ProcessorRunner::lockRound(ExecutingProcessor & owner) const
-{
-    if (is_only_runner)
-        return std::unique_lock(owner.round_mutex, std::defer_lock);
-    else
-        return owner.lockRound();
 }
 
 void ProcessorRunner::run(ExecutingProcessor & picked)
