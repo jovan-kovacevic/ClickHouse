@@ -47,8 +47,8 @@ void WorkersCoordinator::stopLocked()
         return;
 
     is_stopped.store(true);
-    while (auto worker_id = takeAnySleepingWorker())
-        pool.workers[*worker_id].wake();
+    while (auto sleeper_id = takeAnySleepingWorker())
+        pool.workers[*sleeper_id].wake();
     pool.async_wait_tasks.wakeup();
 }
 
@@ -96,6 +96,7 @@ bool WorkersCoordinator::startStealing()
     {
         if (stealing_count.compare_exchange_weak(stealing, stealing + 1))
             return true;
+
         spin_wait.spin();
     }
 
@@ -160,16 +161,16 @@ void WorkersCoordinator::stopPolling()
 
 bool WorkersCoordinator::wakeOne()
 {
-    std::optional<size_t> worker_id;
+    std::optional<size_t> sleeper_id;
     if (sleepers_count.load() > 0)
     {
         std::lock_guard lock(mutex);
-        worker_id = takeAnySleepingWorker();
+        sleeper_id = takeAnySleepingWorker();
     }
 
-    if (worker_id)
+    if (sleeper_id)
     {
-        pool.workers[*worker_id].wake();
+        pool.workers[*sleeper_id].wake();
         return true;
     }
 

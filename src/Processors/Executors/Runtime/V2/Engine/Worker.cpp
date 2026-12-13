@@ -96,8 +96,9 @@ ExecutingProcessor * Worker::pick(WorkerSlot & slot, std::atomic_bool * yield_fl
         if (auto * picked = tryPick())
             return picked;
 
-        if (pool.pipeline.hasReadyForRemoval())
-            profiler.reportRemoved(pool.pipeline.removeReady());
+        /// Garbage collection
+        if (const auto removed = pool.pipeline.removeFinished(); !removed.empty())
+            profiler.reportRemoved(removed);
 
         /// Polling
         if (pool.async_wait_tasks.size() > 0 && pool.coordinator.startPolling())

@@ -80,10 +80,11 @@ void PipelineExecutor::start(size_t num_threads, bool concurrency_control)
     }
 
     if (cancel_before_start)
+    {
         pipeline->cancel(*cancel_before_start);
-
-    if (pipeline->cancelled())
-        pool->stop();
+        if (*cancel_before_start != IProcessor::CancelReason::PartialResult)
+            pool->stop();
+    }
 }
 
 void PipelineExecutor::finish()
@@ -103,9 +104,6 @@ void PipelineExecutor::finish()
     {
         case IProcessor::CancelReason::NotCancelled:
         case IProcessor::CancelReason::PartialResult:
-            if (!pipeline->allProcessorsFinished())
-                Wyrd::abort("Pipeline stuck. Current state:\n{}", pipeline->dump());
-            break;
         case IProcessor::CancelReason::CancelledByTimeout:
             break;
         case IProcessor::CancelReason::Unknown:

@@ -44,10 +44,10 @@ bool canNameProcessor(const Exception & exception)
     throw named; /// NOLINT
 }
 
-void setStatus(ExecutingProcessor & owner, ExecutingProcessor::Status status)
+void setStage(ExecutingProcessor & owner, ExecutingProcessor::Stage stage)
 {
-    if (owner.status.load() != status)
-        owner.status.store(status);
+    if (owner.stage.load() != stage)
+        owner.stage.store(stage);
 }
 
 }
@@ -59,10 +59,10 @@ void ProcessorRunner::runPrepare(ExecutingProcessor & picked)
     pending_inputs.clear();
     pending_outputs.clear();
 
-    bool picked_continues = false;
+    bool picked_is_runnable = false;
     {
         auto round_lock = lockRound(picked);
-        picked_continues = prepareRound(picked, std::move(round_lock));
+        picked_is_runnable = prepareRound(picked, std::move(round_lock));
     }
 
     while (!pending_outputs.empty() || !pending_inputs.empty())
@@ -82,7 +82,7 @@ void ProcessorRunner::runPrepare(ExecutingProcessor & picked)
         }
     }
 
-    if (picked_continues)
+    if (picked_is_runnable)
         runnable.push_back(&picked);
 }
 
@@ -124,7 +124,7 @@ void ProcessorRunner::runSpill(ExecutingProcessor & picked)
 void ProcessorRunner::runAsyncReady(ExecutingProcessor & picked)
 {
     picked.processor->onAsyncJobReady();
-    picked.status.store(ExecutingProcessor::Status::Work);
+    picked.stage.store(ExecutingProcessor::Stage::Work);
 }
 
 void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & picked)
@@ -139,18 +139,10 @@ void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & picked)
         if (!added->getQueryPlanStep())
             added->inheritQueryPlanStepFromParent(processor, processor.getQueryPlanStepGroup());
 
-    if (!update.to_remove.empty())
-    {
-        pipeline.submitForRemoval(update.to_remove);
-    }
-
-    if (!update.to_add.empty())
-    {
-        spiller.addProcessors(update.to_add);
-        auto added_processors = pipeline.addProcessors(picked, update.to_add);
-        for (auto * added_processor : added_processors)
-            notifyOwner(*added_processor);
-    }
+    spiller.addProcessors(update.to_add);
+    const auto added_processors = pipeline.applyUpdate(picked, update);
+    for (auto * added_processor : added_processors)
+        notifyOwner(*added_processor);
 
     update = {};
 }
@@ -159,27 +151,27 @@ template <class PortT>
 void ProcessorRunner::visitNeighbour(PortT & neighbour)
 {
     ExecutingProcessor & owner = neighbour.getRoundUpdatesChannel().getOwner();
-    if (owner.status.load() == ExecutingProcessor::Status::Finished)
+    if (owner.stage.load() == ExecutingProcessor::Stage::Finished)
         return;
 
     auto round_lock = lockRound(owner);
     owner.incoming_updates.push(neighbour);
 
-    switch (owner.status.load())
+    switch (owner.stage.load())
     {
-        case ExecutingProcessor::Status::Idle:
+        case ExecutingProcessor::Stage::Idle:
             if (prepareRound(owner, std::move(round_lock)))
                 runnable.push_back(&owner);
             return;
-        case ExecutingProcessor::Status::Prepare:
-        case ExecutingProcessor::Status::Work:
-        case ExecutingProcessor::Status::Spill:
-        case ExecutingProcessor::Status::Async:
-        case ExecutingProcessor::Status::AsyncReady:
-        case ExecutingProcessor::Status::UpdatePipeline:
+        case ExecutingProcessor::Stage::Prepare:
+        case ExecutingProcessor::Stage::Work:
+        case ExecutingProcessor::Stage::Spill:
+        case ExecutingProcessor::Stage::Async:
+        case ExecutingProcessor::Stage::AsyncReady:
+        case ExecutingProcessor::Stage::UpdatePipeline:
             owner.processor->onUpdatePorts();
             return;
-        case ExecutingProcessor::Status::Finished:
+        case ExecutingProcessor::Stage::Finished:
             return;
     }
 }
@@ -187,21 +179,21 @@ void ProcessorRunner::visitNeighbour(PortT & neighbour)
 void ProcessorRunner::notifyOwner(ExecutingProcessor & owner)
 {
     auto round_lock = lockRound(owner);
-    switch (owner.status.load())
+    switch (owner.stage.load())
     {
-        case ExecutingProcessor::Status::Idle:
-            owner.status.store(ExecutingProcessor::Status::Prepare);
+        case ExecutingProcessor::Stage::Idle:
+            owner.stage.store(ExecutingProcessor::Stage::Prepare);
             runnable.push_back(&owner);
             return;
-        case ExecutingProcessor::Status::Prepare:
-        case ExecutingProcessor::Status::Work:
-        case ExecutingProcessor::Status::Spill:
-        case ExecutingProcessor::Status::Async:
-        case ExecutingProcessor::Status::AsyncReady:
-        case ExecutingProcessor::Status::UpdatePipeline:
+        case ExecutingProcessor::Stage::Prepare:
+        case ExecutingProcessor::Stage::Work:
+        case ExecutingProcessor::Stage::Spill:
+        case ExecutingProcessor::Stage::Async:
+        case ExecutingProcessor::Stage::AsyncReady:
+        case ExecutingProcessor::Stage::UpdatePipeline:
             owner.processor->onUpdatePorts();
             return;
-        case ExecutingProcessor::Status::Finished:
+        case ExecutingProcessor::Stage::Finished:
             return;
     }
 }
@@ -227,26 +219,26 @@ bool ProcessorRunner::prepareRound(ExecutingProcessor & owner, std::unique_lock<
     {
         case IProcessor::Status::NeedData:
         case IProcessor::Status::PortFull:
-            setStatus(owner, ExecutingProcessor::Status::Idle);
+            setStage(owner, ExecutingProcessor::Stage::Idle);
             return false;
 
         case IProcessor::Status::Finished:
-            setStatus(owner, ExecutingProcessor::Status::Finished);
+            setStage(owner, ExecutingProcessor::Stage::Finished);
             finished_processors.push_back(&processor);
             return false;
 
         case IProcessor::Status::Ready:
             if (spiller.shouldSpill(processor))
-                setStatus(owner, ExecutingProcessor::Status::Spill);
+                setStage(owner, ExecutingProcessor::Stage::Spill);
             else
-                setStatus(owner, ExecutingProcessor::Status::Work);
+                setStage(owner, ExecutingProcessor::Stage::Work);
             return true;
 
         case IProcessor::Status::Async:
         {
 #if defined(OS_LINUX) || defined(OS_DARWIN)
             auto [fd, events, timeout_ms] = processor.scheduleForEvent();
-            setStatus(owner, ExecutingProcessor::Status::Async);
+            setStage(owner, ExecutingProcessor::Stage::Async);
             poll_requests.push_back(PollRequest{.processor = &owner, .fd = fd, .events = events, .timeout_ms = timeout_ms});
             return false;
 #else
@@ -255,7 +247,7 @@ bool ProcessorRunner::prepareRound(ExecutingProcessor & owner, std::unique_lock<
         }
 
         case IProcessor::Status::UpdatePipeline:
-            setStatus(owner, ExecutingProcessor::Status::UpdatePipeline);
+            setStage(owner, ExecutingProcessor::Stage::UpdatePipeline);
             return true;
     }
 }
@@ -265,12 +257,12 @@ std::unique_lock<Wyrd::Mutex> ProcessorRunner::lockRound(ExecutingProcessor & ow
     if (max_workers == 1)
         return std::unique_lock(owner.round_mutex, std::defer_lock);
     else
-        return owner.lockRound();
+        return std::unique_lock(owner.round_mutex);
 }
 
 ProcessorRunner::ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, size_t max_workers_)
     : pipeline(pipeline_)
-    , accessor(pipeline.getAccessor())
+    , accessor(pipeline.createAccessor())
     , profiler(profiler_)
     , spiller(spiller_)
     , options(options_)
@@ -285,31 +277,31 @@ void ProcessorRunner::run(ExecutingProcessor & picked)
     poll_requests.clear();
     finished_processors.clear();
 
-    switch (picked.status.load())
+    switch (picked.stage.load())
     {
-        case ExecutingProcessor::Status::Prepare:
+        case ExecutingProcessor::Stage::Prepare:
             runPrepare(picked);
             break;
-        case ExecutingProcessor::Status::Work:
+        case ExecutingProcessor::Stage::Work:
             runWork(picked);
             runPrepare(picked);
             break;
-        case ExecutingProcessor::Status::Spill:
+        case ExecutingProcessor::Stage::Spill:
             runSpill(picked);
             runPrepare(picked);
             break;
-        case ExecutingProcessor::Status::AsyncReady:
+        case ExecutingProcessor::Stage::AsyncReady:
             runAsyncReady(picked);
             runWork(picked);
             runPrepare(picked);
             break;
-        case ExecutingProcessor::Status::UpdatePipeline:
+        case ExecutingProcessor::Stage::UpdatePipeline:
             runUpdatePipeline(picked);
             runPrepare(picked);
             break;
-        case ExecutingProcessor::Status::Idle:
-        case ExecutingProcessor::Status::Async:
-        case ExecutingProcessor::Status::Finished:
+        case ExecutingProcessor::Stage::Idle:
+        case ExecutingProcessor::Stage::Async:
+        case ExecutingProcessor::Stage::Finished:
             Wyrd::abort("Processor {} was picked while not scheduled", picked.processor->getName());
     }
 

@@ -70,7 +70,7 @@ PipelineWarden::PipelineWarden()
     accessors.emplace_back(*this, accessors.size());
 }
 
-PipelineAccessor & PipelineWarden::getAccessor()
+PipelineAccessor & PipelineWarden::createAccessor()
 {
     const std::lock_guard lock(accessors.front());
     return accessors.emplace_back(*this, accessors.size());

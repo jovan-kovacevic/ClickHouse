@@ -34,10 +34,8 @@ SlotAllocationPtr WorkerPool::allocateCPU(bool concurrency_control, bool lazy_al
 
 void WorkerPool::initializeExecution()
 {
-    auto roots = pipeline.sinks();
-    for (auto * root : roots)
-        root->status.store(ExecutingProcessor::Status::Prepare);
-    global_tasks.pushMany(roots);
+    const auto first_tasks = pipeline.start();
+    global_tasks.pushMany(first_tasks);
 }
 
 void WorkerPool::runSlot(AcquiredSlotPtr slot, std::atomic_bool * yield_flag)
@@ -243,6 +241,7 @@ void WorkerPool::join()
     {
         if (!thread)
             continue;
+
         thread->join();
         thread.reset();
     }
@@ -264,6 +263,7 @@ Metrics WorkerPool::getMetrics() const
     Metrics merged;
     for (const Worker & worker : workers)
         addCounters(merged, worker.getMetrics());
+
     return merged;
 }
 

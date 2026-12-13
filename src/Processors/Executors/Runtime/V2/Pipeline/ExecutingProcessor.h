@@ -6,9 +6,7 @@
 #include <Common/Wyrd/Facade/Atomic.h>
 #include <Common/Wyrd/Facade/Mutex.h>
 
-#include <mutex>
 #include <optional>
-#include <string>
 
 namespace DB
 {
@@ -19,7 +17,7 @@ namespace Runtime::V2
 /// The execution state of one processor of the pipeline.
 struct ExecutingProcessor
 {
-    enum class Status : UInt8
+    enum class Stage : UInt8
     {
         Idle,
         Prepare,
@@ -31,16 +29,18 @@ struct ExecutingProcessor
         Finished,
     };
 
-    void setProcessor(IProcessor & processor_);
-    std::unique_lock<Wyrd::Mutex> lockRound();
-
+    /// The processor and its place in the pipeline.
     IProcessor * processor = nullptr;
     Processors::iterator position;
+
+    /// The next step of the processor and the lock of the prepare round that chooses it.
     Wyrd::Mutex round_mutex;
-    Wyrd::Atomic<Status> status = Status::Idle;
+    Wyrd::Atomic<Stage> stage = Stage::Idle;
+    std::optional<IProcessor::Status> last_status;
+
+    /// Port changes to pass between the processor and its neighbours.
     RoundUpdates round_updates;
     UpdateInbox incoming_updates;
-    std::optional<IProcessor::Status> last_status;
 };
 
 }

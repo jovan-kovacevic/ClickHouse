@@ -35,7 +35,7 @@ class PipelineWarden
 public:
     PipelineWarden();
 
-    PipelineAccessor & getAccessor();
+    PipelineAccessor & createAccessor();
 
 private:
     friend class PipelineAccessor;

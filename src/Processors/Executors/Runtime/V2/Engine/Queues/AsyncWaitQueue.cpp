@@ -113,7 +113,7 @@ size_t AsyncWaitQueue::collectExpired(std::span<ExecutingProcessor *> out)
             break;
 
         unregister(expired);
-        expired->status.store(ExecutingProcessor::Status::AsyncReady);
+        expired->stage.store(ExecutingProcessor::Stage::AsyncReady);
         out[fired++] = expired;
     }
 
@@ -146,7 +146,7 @@ size_t AsyncWaitQueue::collectFired(std::span<const epoll_event> events, std::sp
 
         auto * processor = static_cast<ExecutingProcessor *>(ptr);
         unregister(processor);
-        processor->status.store(ExecutingProcessor::Status::AsyncReady);
+        processor->stage.store(ExecutingProcessor::Stage::AsyncReady);
         out[fired] = processor;
         ++fired;
     }
