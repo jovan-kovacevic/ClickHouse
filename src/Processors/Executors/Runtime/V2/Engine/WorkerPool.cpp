@@ -34,8 +34,8 @@ SlotAllocationPtr WorkerPool::allocateCPU(bool concurrency_control, bool lazy_al
 
 void WorkerPool::initializeExecution()
 {
-    const auto first_tasks = pipeline.start();
-    global_tasks.pushMany(first_tasks);
+    spill_requests.startListening();
+    global_tasks.pushMany(pipeline.start());
 }
 
 void WorkerPool::runSlot(AcquiredSlotPtr slot, std::atomic_bool * yield_flag)
@@ -250,6 +250,7 @@ void WorkerPool::join()
 
 void WorkerPool::finish()
 {
+    spill_requests.stopListening();
     single_slot.reset();
     cpu_slots.reset();
 }

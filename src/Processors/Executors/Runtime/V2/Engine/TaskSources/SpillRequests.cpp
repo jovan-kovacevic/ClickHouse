@@ -23,14 +23,26 @@ SpillRequests::SpillRequests(MemoryReservation * reservation_, WorkersCoordinato
     , spiller(spiller_)
 {
     Wyrd::setName(has_spillable, "spill_requests.has_spillable");
-    if (reservation)
-        reservation->addSpillListener(*this);
 }
 
 SpillRequests::~SpillRequests()
 {
+    stopListening();
+}
+
+void SpillRequests::startListening()
+{
     if (reservation)
-        reservation->removeSpillListener(*this);
+        reservation->addSpillListener(*this);
+}
+
+void SpillRequests::stopListening()
+{
+    if (!reservation)
+        return;
+
+    reservation->removeSpillListener(*this);
+    reservation = nullptr;
 }
 
 size_t SpillRequests::takeSpillable(std::span<ExecutingProcessor *> out)
