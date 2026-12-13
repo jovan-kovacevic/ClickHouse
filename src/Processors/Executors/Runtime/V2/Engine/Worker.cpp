@@ -157,8 +157,8 @@ ExecutingProcessor * Worker::tryPick()
 
     if (pool.spill_requests.hasSpillable())
     {
-        if (const size_t fired = pool.spill_requests.tryPopFired(tmp_buffer))
-            return pickFromBatch(std::span(tmp_buffer).first(fired), pool.spill_requests.hasSpillable());
+        if (const size_t taken = pool.spill_requests.takeSpillable(tmp_buffer))
+            return pickFromBatch(std::span(tmp_buffer).first(taken), pool.spill_requests.hasSpillable());
     }
 
     if (pick_sequence >= max_lifo_pick_sequence)

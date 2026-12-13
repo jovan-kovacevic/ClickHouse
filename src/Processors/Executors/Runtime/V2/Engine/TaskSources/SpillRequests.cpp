@@ -33,32 +33,32 @@ SpillRequests::~SpillRequests()
         reservation->removeSpillListener(*this);
 }
 
-size_t SpillRequests::tryPopFired(std::span<ExecutingProcessor *> out)
+size_t SpillRequests::takeSpillable(std::span<ExecutingProcessor *> out)
 {
     if (!has_spillable.exchange(false))
         return 0;
 
     const std::unique_lock pipeline_lock(accessor);
 
-    size_t fired = 0;
+    size_t taken = 0;
     for (auto * candidate : spiller.findCandidates())
     {
         ExecutingProcessor & owner = pipeline.getRecord(*candidate);
         if (owner.stage.load() != ExecutingProcessor::Stage::Idle)
             continue;
 
-        if (fired == out.size())
+        if (taken == out.size())
         {
             has_spillable.store(true);
             break;
         }
 
         owner.stage.store(ExecutingProcessor::Stage::Spill);
-        out[fired] = &owner;
-        fired += 1;
+        out[taken] = &owner;
+        taken += 1;
     }
 
-    return fired;
+    return taken;
 }
 
 bool SpillRequests::hasSpillable() const

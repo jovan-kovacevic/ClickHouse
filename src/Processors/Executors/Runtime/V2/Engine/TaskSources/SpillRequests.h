@@ -24,7 +24,7 @@ public:
     SpillRequests(MemoryReservation * reservation_, WorkersCoordinator & coordinator_, ExecutingPipeline & pipeline_, ProcessorsSpiller & spiller_);
     ~SpillRequests() override;
 
-    size_t tryPopFired(std::span<ExecutingProcessor *> out);
+    size_t takeSpillable(std::span<ExecutingProcessor *> out);
     [[nodiscard]] bool hasSpillable() const;
 
 private:
