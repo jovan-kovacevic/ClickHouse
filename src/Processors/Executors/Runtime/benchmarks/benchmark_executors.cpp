@@ -124,6 +124,8 @@ void runShapeV2(benchmark::State & state, Build build)
     state.counters["async_picks"] = average(double(metrics.async_picks));
     state.counters["local_picks"] = average(double(metrics.local_picks));
     state.counters["global_picks"] = average(double(metrics.global_picks));
+    state.counters["lifo_picks"] = average(double(metrics.lifo_picks));
+    state.counters["fifo_picks"] = average(double(metrics.fifo_picks));
     state.counters["steal_picks"] = average(double(metrics.steal_picks));
     state.counters["stolen_records"] = average(double(metrics.stolen_records));
     state.counters["steal_misses"] = average(double(metrics.steal_misses));

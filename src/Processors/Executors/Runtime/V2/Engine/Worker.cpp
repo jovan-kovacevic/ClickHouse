@@ -26,6 +26,7 @@ constexpr size_t max_take_from_global = LocalQueue::capacity / 2;
 constexpr double shuffle_probability = 0.125;
 constexpr double early_offload_probability = 0.125;
 constexpr UInt64 poll_period_ns = 100'000;
+constexpr UInt32 max_lifo_pick_sequence = 61;
 
 void injectShuffle(std::span<ExecutingProcessor *> batch)
 {
@@ -141,6 +142,8 @@ ExecutingProcessor * Worker::pick(WorkerSlot & slot, std::atomic_bool * yield_fl
 
 ExecutingProcessor * Worker::tryPick()
 {
+    pick_sequence += 1;
+
     if (pool.async_wait_tasks.size() > 0 && poll_timer.hasElapsed())
     {
         metrics.polls += 1;
@@ -152,6 +155,34 @@ ExecutingProcessor * Worker::tryPick()
         }
     }
 
+    if (pick_sequence >= max_lifo_pick_sequence)
+    {
+        pick_sequence = 0;
+        metrics.fifo_picks += 1;
+        if (auto * picked = takeFifo())
+            return picked;
+    }
+    else
+    {
+        metrics.lifo_picks += 1;
+        if (auto * picked = takeLifo())
+            return picked;
+    }
+
+    if (pool.coordinator.startStealing())
+    {
+        const size_t count = trySteal(steal_rounds);
+        pool.coordinator.stopStealing();
+        metrics.steal_picks += count > 0;
+        metrics.steal_misses += count == 0;
+        return count > 0 ? pickFromBatch(std::span(tmp_buffer).first(count), true) : nullptr;
+    }
+
+    return nullptr;
+}
+
+ExecutingProcessor * Worker::takeLifo()
+{
     if (auto * picked = local_tasks.pop())
     {
         metrics.local_picks += 1;
@@ -164,13 +195,21 @@ ExecutingProcessor * Worker::tryPick()
         return pickFromBatch(std::span(tmp_buffer).first(count), pool.global_tasks.size() > 0);
     }
 
-    if (pool.coordinator.startStealing())
+    return nullptr;
+}
+
+ExecutingProcessor * Worker::takeFifo()
+{
+    if (pool.global_tasks.popMany(std::span(tmp_buffer).first(1), pool.coordinator.registeredWorkers()) > 0)
     {
-        const size_t count = trySteal(steal_rounds);
-        pool.coordinator.stopStealing();
-        metrics.steal_picks += count > 0;
-        metrics.steal_misses += count == 0;
-        return count > 0 ? pickFromBatch(std::span(tmp_buffer).first(count), true) : nullptr;
+        metrics.global_picks += 1;
+        return tmp_buffer.front();
+    }
+
+    if (local_tasks.steal(std::span(tmp_buffer).first(1)) > 0)
+    {
+        metrics.local_picks += 1;
+        return tmp_buffer.front();
     }
 
     return nullptr;

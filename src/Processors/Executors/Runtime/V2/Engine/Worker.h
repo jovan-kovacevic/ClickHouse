@@ -26,6 +26,8 @@ class Worker
     bool keepRunning(WorkerSlot & slot, std::atomic_bool * yield_flag);
     ExecutingProcessor * pick(WorkerSlot & slot, std::atomic_bool * yield_flag);
     ExecutingProcessor * tryPick();
+    ExecutingProcessor * takeLifo();
+    ExecutingProcessor * takeFifo();
     ExecutingProcessor * pickFromBatch(std::span<ExecutingProcessor *> batch, bool source_not_empty);
     size_t trySteal(size_t rounds);
     [[nodiscard]] bool noWorkLeft() const;
@@ -58,6 +60,7 @@ private:
 
     Wyrd::Atomic<UInt32> park_futex = 0;
     bool spawn_is_pending = false;
+    UInt32 pick_sequence = 0;
     PeriodicTimer poll_timer;
 };
 

@@ -11,6 +11,8 @@ void addCounters(Metrics & total, const Metrics & worker)
     total.async_picks += worker.async_picks;
     total.local_picks += worker.local_picks;
     total.global_picks += worker.global_picks;
+    total.lifo_picks += worker.lifo_picks;
+    total.fifo_picks += worker.fifo_picks;
     total.steal_picks += worker.steal_picks;
     total.stolen_records += worker.stolen_records;
     total.steal_misses += worker.steal_misses;
