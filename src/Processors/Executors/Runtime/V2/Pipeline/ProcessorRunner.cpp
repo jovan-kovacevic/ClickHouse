@@ -96,6 +96,7 @@ void ProcessorRunner::runWork(ExecutingProcessor & picked)
     try
     {
         processor.work();
+        spiller.updateReclaimable(processor);
         reportReadProgress(options, processor);
     }
     catch (Exception & exception)
@@ -139,7 +140,7 @@ void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & picked)
         if (!added->getQueryPlanStep())
             added->inheritQueryPlanStepFromParent(processor, processor.getQueryPlanStepGroup());
 
-    spiller.addProcessors(update.to_add);
+    spiller.registerProcessors(update.to_add);
     const auto added_processors = pipeline.applyUpdate(picked, update);
     for (auto * added_processor : added_processors)
         notifyOwner(*added_processor);
@@ -219,21 +220,32 @@ bool ProcessorRunner::prepareRound(ExecutingProcessor & owner, std::unique_lock<
     {
         case IProcessor::Status::NeedData:
         case IProcessor::Status::PortFull:
-            setStage(owner, ExecutingProcessor::Stage::Idle);
-            return false;
-
+        {
+            if (spiller.shouldSpill(processor))
+            {
+                setStage(owner, ExecutingProcessor::Stage::Spill);
+                return true;
+            }
+            else
+            {
+                setStage(owner, ExecutingProcessor::Stage::Idle);
+                return false;
+            }
+        }
         case IProcessor::Status::Finished:
+        {
             setStage(owner, ExecutingProcessor::Stage::Finished);
             finished_processors.push_back(&processor);
             return false;
-
+        }
         case IProcessor::Status::Ready:
+        {
             if (spiller.shouldSpill(processor))
                 setStage(owner, ExecutingProcessor::Stage::Spill);
             else
                 setStage(owner, ExecutingProcessor::Stage::Work);
             return true;
-
+        }
         case IProcessor::Status::Async:
         {
 #if defined(OS_LINUX) || defined(OS_DARWIN)
@@ -304,8 +316,6 @@ void ProcessorRunner::run(ExecutingProcessor & picked)
         case ExecutingProcessor::Stage::Finished:
             Wyrd::abort("Processor {} was picked while not scheduled", picked.processor->getName());
     }
-
-    /// TODO: On external spilling request we need to trigger spilling for idle processors.
 }
 
 const VectorWithMemoryTracking<ExecutingProcessor *> & ProcessorRunner::getRunnable() const

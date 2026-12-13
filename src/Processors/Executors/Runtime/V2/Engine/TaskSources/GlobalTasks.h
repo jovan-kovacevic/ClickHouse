@@ -14,10 +14,10 @@ namespace Runtime::V2
 {
 
 /// Processors ready for their next step that any worker may take.
-class GlobalQueue
+class GlobalTasks
 {
 public:
-    explicit GlobalQueue(size_t capacity);
+    explicit GlobalTasks(size_t capacity);
 
     void pushMany(std::span<ExecutingProcessor * const> many);
     size_t popMany(std::span<ExecutingProcessor *> out, size_t sharers);

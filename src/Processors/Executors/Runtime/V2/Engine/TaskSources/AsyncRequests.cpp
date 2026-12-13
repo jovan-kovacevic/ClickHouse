@@ -1,4 +1,4 @@
-#include <Processors/Executors/Runtime/V2/Engine/Queues/AsyncWaitQueue.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/AsyncRequests.h>
 #include <Common/Exception.h>
 #include <Common/MapWithMemoryTracking.h>
 #include <Common/UnorderedMapWithMemoryTracking.h>
@@ -29,7 +29,7 @@ constexpr size_t max_events = 16;
 
 }
 
-class AsyncWaitQueue::Deadlines
+class AsyncRequests::Deadlines
 {
     using Clock = std::chrono::steady_clock;
     using Queue = MultiMapWithMemoryTracking<Clock::time_point, ExecutingProcessor *>;
@@ -79,7 +79,7 @@ private:
     UnorderedMapWithMemoryTracking<ExecutingProcessor *, Queue::iterator> index;
 };
 
-void AsyncWaitQueue::unregister(ExecutingProcessor * processor)
+void AsyncRequests::unregister(ExecutingProcessor * processor)
 {
     auto it = fds.find(processor);
     if (it == fds.end())
@@ -90,7 +90,7 @@ void AsyncWaitQueue::unregister(ExecutingProcessor * processor)
     deadlines->drop(processor);
 }
 
-void AsyncWaitQueue::updateTimer()
+void AsyncRequests::updateTimer()
 {
     auto next = deadlines->next();
     if (!next)
@@ -103,7 +103,7 @@ void AsyncWaitQueue::updateTimer()
     timer_signal.setRelative(std::max<int64_t>(1, us_until_deadline));
 }
 
-size_t AsyncWaitQueue::collectExpired(std::span<ExecutingProcessor *> out)
+size_t AsyncRequests::collectExpired(std::span<ExecutingProcessor *> out)
 {
     size_t fired = 0;
     while (fired < out.size())
@@ -121,7 +121,7 @@ size_t AsyncWaitQueue::collectExpired(std::span<ExecutingProcessor *> out)
     return fired;
 }
 
-size_t AsyncWaitQueue::collectFired(std::span<const epoll_event> events, std::span<ExecutingProcessor *> out)
+size_t AsyncRequests::collectFired(std::span<const epoll_event> events, std::span<ExecutingProcessor *> out)
 {
     if (events.empty())
         return 0;
@@ -158,20 +158,20 @@ size_t AsyncWaitQueue::collectFired(std::span<const epoll_event> events, std::sp
     return fired;
 }
 
-AsyncWaitQueue::AsyncWaitQueue()
+AsyncRequests::AsyncRequests()
     : epoll(EpollNesting::PipelinePoller)
     , deadlines(std::make_unique<Deadlines>())
 {
     epoll.add(wakeup_signal.fd(), &wakeup_signal);
     epoll.add(timer_signal.getDescriptor(), &timer_signal);
-    Wyrd::setName(mutex, "async_wait.mutex");
-    Wyrd::setName(count, "async_wait.count");
-    Wyrd::setName(is_polled, "async_wait.is_polled");
+    Wyrd::setName(mutex, "async_requests.mutex");
+    Wyrd::setName(count, "async_requests.count");
+    Wyrd::setName(is_polled, "async_requests.is_polled");
 }
 
-AsyncWaitQueue::~AsyncWaitQueue() = default;
+AsyncRequests::~AsyncRequests() = default;
 
-bool AsyncWaitQueue::add(const PollRequest & request)
+bool AsyncRequests::add(const PollRequest & request)
 {
     if (!fds.emplace(request.processor, request.fd).second)
         Wyrd::abort("Processor {} is already registered in the wait queue", request.processor->processor->getUniqID());
@@ -185,7 +185,7 @@ bool AsyncWaitQueue::add(const PollRequest & request)
     return has_timeout;
 }
 
-void AsyncWaitQueue::pushMany(std::span<const PollRequest> requests)
+void AsyncRequests::pushMany(std::span<const PollRequest> requests)
 {
     if (requests.empty())
         return;
@@ -202,7 +202,7 @@ void AsyncWaitQueue::pushMany(std::span<const PollRequest> requests)
         updateTimer();
 }
 
-size_t AsyncWaitQueue::tryPopFired(std::span<ExecutingProcessor *> out)
+size_t AsyncRequests::tryPopFired(std::span<ExecutingProcessor *> out)
 {
     if (is_polled.load() || is_polled.exchange(true))
         return 0;
@@ -219,7 +219,7 @@ size_t AsyncWaitQueue::tryPopFired(std::span<ExecutingProcessor *> out)
     return fired;
 }
 
-size_t AsyncWaitQueue::popFired(std::span<ExecutingProcessor *> out)
+size_t AsyncRequests::popFired(std::span<ExecutingProcessor *> out)
 {
     if (is_polled.load() || is_polled.exchange(true))
         return 0;
@@ -237,19 +237,19 @@ size_t AsyncWaitQueue::popFired(std::span<ExecutingProcessor *> out)
     return fired;
 }
 
-void AsyncWaitQueue::wakeup()
+void AsyncRequests::wakeup()
 {
     wakeup_signal.notify();
 }
 
-size_t AsyncWaitQueue::size() const
+size_t AsyncRequests::size() const
 {
     return count.load();
 }
 
 #else
 
-void AsyncWaitQueue::pushMany(std::span<const PollRequest> requests)
+void AsyncRequests::pushMany(std::span<const PollRequest> requests)
 {
     if (!requests.empty())
         throw Exception(ErrorCodes::NOT_IMPLEMENTED, "Async processors are not supported on this platform");

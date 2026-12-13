@@ -24,6 +24,7 @@ public:
 
     VectorWithMemoryTracking<ExecutingProcessor *> start();
     VectorWithMemoryTracking<ExecutingProcessor *> applyUpdate(ExecutingProcessor & requester, const IProcessor::PipelineUpdate & update);
+    ExecutingProcessor & getRecord(const IProcessor & processor);
     void finish();
 
     void recordAsFinished(const VectorWithMemoryTracking<IProcessor *> & finished);

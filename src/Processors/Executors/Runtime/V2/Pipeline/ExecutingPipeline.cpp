@@ -211,6 +211,15 @@ VectorWithMemoryTracking<ExecutingProcessor *> ExecutingPipeline::applyUpdate(Ex
     return added;
 }
 
+ExecutingProcessor & ExecutingPipeline::getRecord(const IProcessor & processor)
+{
+    auto it = records.find(&processor);
+    if (it == records.end())
+        Wyrd::abort("Processor {} does not exist in pipeline", processor.getName());
+
+    return it->second;
+}
+
 void ExecutingPipeline::recordAsFinished(const VectorWithMemoryTracking<IProcessor *> & finished)
 {
     processors_lifecycle.markFinished(finished);

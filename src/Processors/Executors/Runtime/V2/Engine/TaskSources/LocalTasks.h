@@ -18,7 +18,7 @@ namespace Runtime::V2
 
 /// Bounded Chase-Lev ring: the owner pushes and pops at head, thieves steal batches of the oldest entries.
 /// https://dl.acm.org/doi/epdf/10.1145/1073970.1073974
-class LocalQueue
+class LocalTasks
 {
     struct Slot
     {
@@ -28,7 +28,7 @@ class LocalQueue
 public:
     static constexpr UInt32 capacity = Wyrd::enabled() ? 8 : 256;
 
-    explicit LocalQueue(std::string name);
+    explicit LocalTasks(std::string name);
 
     UInt32 pushMany(std::span<ExecutingProcessor * const> many);
 

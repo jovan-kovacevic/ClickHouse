@@ -22,7 +22,7 @@ namespace
 {
 
 constexpr size_t steal_rounds = 4;
-constexpr size_t max_take_from_global = LocalQueue::capacity / 2;
+constexpr size_t max_take_from_global = LocalTasks::capacity / 2;
 constexpr double shuffle_probability = 0.125;
 constexpr double early_offload_probability = 0.125;
 constexpr UInt64 poll_period_ns = 100'000;
@@ -102,14 +102,14 @@ ExecutingProcessor * Worker::pick(WorkerSlot & slot, std::atomic_bool * yield_fl
             profiler.reportRemoved(removed);
 
         /// Polling
-        if (pool.async_wait_tasks.size() > 0 && pool.coordinator.startPolling())
+        if (pool.async_requests.size() > 0 && pool.coordinator.startPolling())
         {
             size_t fired = 0;
             if (noWorkLeft())
             {
                 metrics.polls += 1;
                 CPULeaseParkGuard park_guard;
-                fired = pool.async_wait_tasks.popFired(tmp_buffer);
+                fired = pool.async_requests.popFired(tmp_buffer);
             }
 
             pool.coordinator.stopPolling();
@@ -144,15 +144,21 @@ ExecutingProcessor * Worker::tryPick()
 {
     pick_sequence += 1;
 
-    if (pool.async_wait_tasks.size() > 0 && poll_timer.hasElapsed())
+    if (pool.async_requests.size() > 0 && poll_timer.hasElapsed())
     {
         metrics.polls += 1;
-        if (const size_t fired = pool.async_wait_tasks.tryPopFired(tmp_buffer))
+        if (const size_t fired = pool.async_requests.tryPopFired(tmp_buffer))
         {
             metrics.fired += fired;
             metrics.async_picks += 1;
             return pickFromBatch(std::span(tmp_buffer).first(fired), /*source_not_empty=*/ false);
         }
+    }
+
+    if (pool.spill_requests.hasSpillable())
+    {
+        if (const size_t fired = pool.spill_requests.tryPopFired(tmp_buffer))
+            return pickFromBatch(std::span(tmp_buffer).first(fired), pool.spill_requests.hasSpillable());
     }
 
     if (pick_sequence >= max_lifo_pick_sequence)
@@ -250,6 +256,9 @@ size_t Worker::trySteal(size_t rounds)
 
 bool Worker::noWorkLeft() const
 {
+    if (pool.spill_requests.hasSpillable())
+        return false;
+
     if (pool.global_tasks.size() > 0)
         return false;
 
@@ -304,10 +313,10 @@ void Worker::execute(ExecutingProcessor & executing)
     pushMany(runnable);
 
     const auto & poll_requests = runner.getPollRequests();
-    pool.async_wait_tasks.pushMany(poll_requests);
+    pool.async_requests.pushMany(poll_requests);
 
     const auto & finished_processors = runner.getFinishedProcessors();
-    spiller.removeProcessors(finished_processors);
+    spiller.unregisterProcessors(finished_processors);
     pool.pipeline.recordAsFinished(finished_processors);
 
     if (runnable.size() > 1 || spawn_is_pending)

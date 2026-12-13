@@ -27,7 +27,7 @@ WorkersCoordinator::WorkersCoordinator(WorkerPool & pool_, size_t max_workers)
 
 bool WorkersCoordinator::isFinished() const
 {
-    return sleepers_count.load() == registered_workers.load() && pool.async_wait_tasks.size() == 0 && pool.global_tasks.size() == 0;
+    return sleepers_count.load() == registered_workers.load() && pool.async_requests.size() == 0 && pool.global_tasks.size() == 0;
 }
 
 std::optional<size_t> WorkersCoordinator::takeAnySleepingWorker()
@@ -49,7 +49,7 @@ void WorkersCoordinator::stopLocked()
     is_stopped.store(true);
     while (auto sleeper_id = takeAnySleepingWorker())
         pool.workers[*sleeper_id].wake();
-    pool.async_wait_tasks.wakeup();
+    pool.async_requests.wakeup();
 }
 
 void WorkersCoordinator::enter(size_t worker_id)
@@ -80,7 +80,7 @@ void WorkersCoordinator::leave(size_t worker_id)
     else if (auto sleeper = takeAnySleepingWorker())
         pool.workers[*sleeper].wake();
     else if (has_poller.load())
-        pool.async_wait_tasks.wakeup();
+        pool.async_requests.wakeup();
 }
 
 size_t WorkersCoordinator::registeredWorkers() const
@@ -176,7 +176,7 @@ bool WorkersCoordinator::wakeOne()
 
     if (has_poller.load())
     {
-        pool.async_wait_tasks.wakeup();
+        pool.async_requests.wakeup();
         return true;
     }
 

@@ -2,8 +2,9 @@
 
 #include <Processors/Executors/Runtime/V2/ExecutionOptions.h>
 #include <Processors/Executors/Runtime/V2/Engine/Metrics.h>
-#include <Processors/Executors/Runtime/V2/Engine/Queues/AsyncWaitQueue.h>
-#include <Processors/Executors/Runtime/V2/Engine/Queues/GlobalQueue.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/AsyncRequests.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/GlobalTasks.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/SpillRequests.h>
 #include <Processors/Executors/Runtime/V2/Engine/Worker.h>
 #include <Processors/Executors/Runtime/V2/Engine/WorkersCoordinator.h>
 #include <Processors/Executors/Runtime/V2/Pipeline/ExecutingPipeline.h>
@@ -75,10 +76,6 @@ private:
     const ExecutionOptions & options;
     const size_t max_threads;
 
-    /// Scheduling state
-    GlobalQueue global_tasks;
-    AsyncWaitQueue async_wait_tasks;
-
     /// CPU slots
     size_t requested_threads;
     SlotAllocationPtr cpu_slots;
@@ -90,6 +87,11 @@ private:
     VectorWithMemoryTracking<std::optional<Wyrd::Thread>> threads;
     Wyrd::Mutex spawn_mutex;
     Wyrd::Atomic<size_t> workers_count = 0;
+
+    /// Scheduling state
+    GlobalTasks global_tasks;
+    AsyncRequests async_requests;
+    SpillRequests spill_requests;
 
     /// First failure
     Wyrd::Atomic<bool> failed = false;

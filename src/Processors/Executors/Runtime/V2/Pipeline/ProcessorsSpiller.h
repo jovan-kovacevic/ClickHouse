@@ -23,10 +23,12 @@ public:
 
     /// Pipeline
     void finish();
-    void addProcessors(const Processors & processors);
-    void removeProcessors(const VectorWithMemoryTracking<IProcessor *> & finished);
+    void registerProcessors(const Processors & processors);
+    void unregisterProcessors(const VectorWithMemoryTracking<IProcessor *> & finished);
+    VectorWithMemoryTracking<IProcessor *> findCandidates();
 
     /// Processors
+    void updateReclaimable(IProcessor & processor) const;
     [[nodiscard]] bool shouldSpill(IProcessor & processor) const;
     void spill(IProcessor & processor) const;
 

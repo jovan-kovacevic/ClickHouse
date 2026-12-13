@@ -1,5 +1,5 @@
 #include <Processors/Executors/Runtime/V2/Pipeline/ExecutingProcessor.h>
-#include <Processors/Executors/Runtime/V2/Engine/Queues/LocalQueue.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/LocalTasks.h>
 #include <Common/VectorWithMemoryTracking.h>
 #include <Common/Wyrd/Facade/Atomic.h>
 #include <Common/Wyrd/Facade/Random.h>
@@ -19,7 +19,7 @@ using namespace std::chrono_literals;
 namespace
 {
 
-bool pushOne(LocalQueue & ring, ExecutingProcessor & record)
+bool pushOne(LocalTasks & ring, ExecutingProcessor & record)
 {
     ExecutingProcessor * entry = &record;
     return ring.pushMany(std::span(&entry, 1)) == 1;
@@ -30,7 +30,7 @@ bool pushOne(LocalQueue & ring, ExecutingProcessor & record)
 WYRD_TEST(RuntimeV2, OwnerTakesNewestAndThiefTakesOldest, .adversary = {.watchdog_timeout = 10s})
 {
     VectorWithMemoryTracking<ExecutingProcessor> records(3);
-    LocalQueue ring("ring");
+    LocalTasks ring("ring");
     for (auto & record : records)
         EXPECT_TRUE(pushOne(ring, record));
 
@@ -57,7 +57,7 @@ WYRD_TEST(RuntimeV2, EveryPushedEntryIsTakenExactlyOnce, .runs = 10000, .simulat
     VectorWithMemoryTracking<Wyrd::Atomic<UInt32>> taken(total);
     auto take = [&](ExecutingProcessor * record) { taken[record - records.data()].fetch_add(1); };
 
-    LocalQueue ring("ring");
+    LocalTasks ring("ring");
     Wyrd::Atomic<bool> owner_done{false};
 
     Wyrd::Race race;

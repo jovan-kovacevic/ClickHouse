@@ -1,0 +1,71 @@
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/SpillRequests.h>
+#include <Processors/Executors/Runtime/V2/Engine/WorkersCoordinator.h>
+
+#include <mutex>
+
+namespace DB
+{
+
+namespace Runtime::V2
+{
+
+void SpillRequests::notifySpillRequested()
+{
+    has_spillable.store(true);
+    coordinator.wakeOne();
+}
+
+SpillRequests::SpillRequests(MemoryReservation * reservation_, WorkersCoordinator & coordinator_, ExecutingPipeline & pipeline_, ProcessorsSpiller & spiller_)
+    : reservation(reservation_)
+    , coordinator(coordinator_)
+    , pipeline(pipeline_)
+    , accessor(pipeline.createAccessor())
+    , spiller(spiller_)
+{
+    Wyrd::setName(has_spillable, "spill_requests.has_spillable");
+    if (reservation)
+        reservation->addSpillListener(*this);
+}
+
+SpillRequests::~SpillRequests()
+{
+    if (reservation)
+        reservation->removeSpillListener(*this);
+}
+
+size_t SpillRequests::tryPopFired(std::span<ExecutingProcessor *> out)
+{
+    if (!has_spillable.exchange(false))
+        return 0;
+
+    const std::unique_lock pipeline_lock(accessor);
+
+    size_t fired = 0;
+    for (auto * candidate : spiller.findCandidates())
+    {
+        ExecutingProcessor & owner = pipeline.getRecord(*candidate);
+        if (owner.stage.load() != ExecutingProcessor::Stage::Idle)
+            continue;
+
+        if (fired == out.size())
+        {
+            has_spillable.store(true);
+            break;
+        }
+
+        owner.stage.store(ExecutingProcessor::Stage::Spill);
+        out[fired] = &owner;
+        fired += 1;
+    }
+
+    return fired;
+}
+
+bool SpillRequests::hasSpillable() const
+{
+    return has_spillable.load();
+}
+
+}
+
+}

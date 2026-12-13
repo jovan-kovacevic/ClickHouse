@@ -1,4 +1,4 @@
-#include <Processors/Executors/Runtime/V2/Engine/Queues/LocalQueue.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/LocalTasks.h>
 #include <Common/Wyrd/Facade/SpinWait.h>
 
 #include <fmt/format.h>
@@ -15,7 +15,7 @@ namespace Runtime::V2
 namespace
 {
 
-static_assert((LocalQueue::capacity & (LocalQueue::capacity - 1)) == 0);
+static_assert((LocalTasks::capacity & (LocalTasks::capacity - 1)) == 0);
 
 struct Bounds
 {
@@ -40,17 +40,17 @@ Int32 signedDifference(UInt32 lhs, UInt32 rhs)
 
 void setSlot(auto & buffer, UInt32 index, ExecutingProcessor * value)
 {
-    buffer[index % LocalQueue::capacity].value.store(value, std::memory_order::relaxed);
+    buffer[index % LocalTasks::capacity].value.store(value, std::memory_order::relaxed);
 }
 
 ExecutingProcessor * getSlot(const auto & buffer, UInt32 index)
 {
-    return buffer[index % LocalQueue::capacity].value.load(std::memory_order::relaxed);
+    return buffer[index % LocalTasks::capacity].value.load(std::memory_order::relaxed);
 }
 
 }
 
-LocalQueue::LocalQueue(std::string name)
+LocalTasks::LocalTasks(std::string name)
 {
     Wyrd::setName(head, "{}.head", name);
     Wyrd::setName(bounds, "{}.bounds", name);
@@ -58,7 +58,7 @@ LocalQueue::LocalQueue(std::string name)
         Wyrd::setName(buffer[index].value, "{}.slot[{}]", name, index);
 }
 
-UInt32 LocalQueue::pushMany(std::span<ExecutingProcessor * const> many)
+UInt32 LocalTasks::pushMany(std::span<ExecutingProcessor * const> many)
 {
     const UInt32 current_head = head.load();
     const auto [tail, taken] = unpackBounds(bounds.load());
@@ -70,7 +70,7 @@ UInt32 LocalQueue::pushMany(std::span<ExecutingProcessor * const> many)
     return count;
 }
 
-ExecutingProcessor * LocalQueue::pop()
+ExecutingProcessor * LocalTasks::pop()
 {
     const UInt32 new_head = head.load() - 1;
     head.store(new_head);
@@ -119,7 +119,7 @@ ExecutingProcessor * LocalQueue::pop()
     }
 }
 
-UInt32 LocalQueue::steal(std::span<ExecutingProcessor *> out)
+UInt32 LocalTasks::steal(std::span<ExecutingProcessor *> out)
 {
     /// Try lock steal range.
     Wyrd::SpinWait spin_wait;
@@ -162,14 +162,14 @@ UInt32 LocalQueue::steal(std::span<ExecutingProcessor *> out)
     return steal_end - steal_begin;
 }
 
-UInt32 LocalQueue::size() const
+UInt32 LocalTasks::size() const
 {
     const UInt32 current_head = head.load();
     const auto [tail, taken] = unpackBounds(bounds.load());
     return std::max<Int32>(signedDifference(current_head, tail), 0);
 }
 
-UInt32 LocalQueue::freeSlots() const
+UInt32 LocalTasks::freeSlots() const
 {
     return capacity - size();
 }

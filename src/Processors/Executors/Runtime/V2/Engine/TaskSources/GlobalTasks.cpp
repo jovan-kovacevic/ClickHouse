@@ -1,4 +1,4 @@
-#include <Processors/Executors/Runtime/V2/Engine/Queues/GlobalQueue.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/GlobalTasks.h>
 
 #include <algorithm>
 #include <mutex>
@@ -9,14 +9,14 @@ namespace DB
 namespace Runtime::V2
 {
 
-GlobalQueue::GlobalQueue(size_t capacity)
+GlobalTasks::GlobalTasks(size_t capacity)
 {
     entries.reserve(capacity);
     Wyrd::setName(mutex, "global_tasks.mutex");
     Wyrd::setName(count, "global_tasks.count");
 }
 
-void GlobalQueue::pushMany(std::span<ExecutingProcessor * const> many)
+void GlobalTasks::pushMany(std::span<ExecutingProcessor * const> many)
 {
     if (many.empty())
         return;
@@ -26,7 +26,7 @@ void GlobalQueue::pushMany(std::span<ExecutingProcessor * const> many)
     count.store(entries.size());
 }
 
-size_t GlobalQueue::popMany(std::span<ExecutingProcessor *> out, size_t sharers)
+size_t GlobalTasks::popMany(std::span<ExecutingProcessor *> out, size_t sharers)
 {
     if (count.load() == 0)
         return 0;
@@ -39,7 +39,7 @@ size_t GlobalQueue::popMany(std::span<ExecutingProcessor *> out, size_t sharers)
     return taken;
 }
 
-size_t GlobalQueue::size() const
+size_t GlobalTasks::size() const
 {
     return count.load();
 }

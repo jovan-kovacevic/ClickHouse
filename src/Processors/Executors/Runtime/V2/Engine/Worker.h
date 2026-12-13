@@ -3,7 +3,7 @@
 #include <Processors/Executors/Runtime/V2/Pipeline/ProcessorRunner.h>
 #include <Processors/Executors/Runtime/V2/Engine/Metrics.h>
 #include <Processors/Executors/Runtime/V2/Engine/PeriodicTimer.h>
-#include <Processors/Executors/Runtime/V2/Engine/Queues/LocalQueue.h>
+#include <Processors/Executors/Runtime/V2/Engine/TaskSources/LocalTasks.h>
 #include <Processors/Executors/Runtime/V2/Engine/WorkerSlot.h>
 #include <Common/Wyrd/Facade/Atomic.h>
 
@@ -54,8 +54,8 @@ private:
     const size_t worker_id;
 
     ProcessorRunner runner;
-    LocalQueue local_tasks;
-    std::array<ExecutingProcessor *, LocalQueue::capacity> tmp_buffer{};
+    LocalTasks local_tasks;
+    std::array<ExecutingProcessor *, LocalTasks::capacity> tmp_buffer{};
     Metrics metrics;
 
     Wyrd::Atomic<UInt32> park_futex = 0;

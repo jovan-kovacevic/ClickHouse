@@ -22,7 +22,7 @@ namespace Runtime::V2
 #if defined(OS_LINUX) || defined(OS_DARWIN)
 
 /// Processors that wait for an event; returns them once the event has happened.
-class AsyncWaitQueue
+class AsyncRequests
 {
     class Deadlines;
 
@@ -33,8 +33,8 @@ class AsyncWaitQueue
     size_t collectFired(std::span<const epoll_event> events, std::span<ExecutingProcessor *> out);
 
 public:
-    AsyncWaitQueue();
-    ~AsyncWaitQueue();
+    AsyncRequests();
+    ~AsyncRequests();
 
     void pushMany(std::span<const PollRequest> requests);
     size_t tryPopFired(std::span<ExecutingProcessor *> out);
@@ -56,7 +56,7 @@ private:
 
 #else
 
-class AsyncWaitQueue
+class AsyncRequests
 {
 public:
     void pushMany(std::span<const PollRequest> requests);

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <mutex>
+#include <ranges>
 
 namespace ProfileEvents
 {
@@ -24,7 +25,7 @@ ProcessorsSpiller::ProcessorsSpiller(const ExecutionOptions & options_, const Pr
     , memory_tracker(options_.memory_tracker)
 {
     Wyrd::setName(mutex, "spiller.mutex");
-    addProcessors(processors);
+    registerProcessors(processors);
 }
 
 void ProcessorsSpiller::finish()
@@ -40,7 +41,7 @@ void ProcessorsSpiller::finish()
     reservation = nullptr;
 }
 
-void ProcessorsSpiller::addProcessors(const Processors & processors)
+void ProcessorsSpiller::registerProcessors(const Processors & processors)
 {
     if (!reservation)
         return;
@@ -58,7 +59,7 @@ void ProcessorsSpiller::addProcessors(const Processors & processors)
     }
 }
 
-void ProcessorsSpiller::removeProcessors(const VectorWithMemoryTracking<IProcessor *> & finished)
+void ProcessorsSpiller::unregisterProcessors(const VectorWithMemoryTracking<IProcessor *> & finished)
 {
     if (!reservation || finished.empty())
         return;
@@ -77,16 +78,35 @@ void ProcessorsSpiller::removeProcessors(const VectorWithMemoryTracking<IProcess
     }
 }
 
+VectorWithMemoryTracking<IProcessor *> ProcessorsSpiller::findCandidates()
+{
+    VectorWithMemoryTracking<IProcessor *> candidates;
+    if (!reservation)
+        return candidates;
+
+    std::lock_guard lock(mutex);
+    for (auto * processor : registered | std::views::keys)
+        if (shouldSpill(*processor))
+            candidates.push_back(processor);
+
+    return candidates;
+}
+
+void ProcessorsSpiller::updateReclaimable(IProcessor & processor) const
+{
+    if (!reservation)
+        return;
+
+    for (const auto * spillable : processor.getSpillables())
+        reservation->updateReclaimable(spillable);
+}
+
 bool ProcessorsSpiller::shouldSpill(IProcessor & processor) const
 {
     if (!reservation)
         return false;
 
-    const auto spillables = processor.getSpillables();
-    for (const auto * spillable : spillables)
-        reservation->updateReclaimable(spillable);
-
-    return std::ranges::any_of(spillables, [&](const ISpillable * spillable)
+    return std::ranges::any_of(processor.getSpillables(), [&](const ISpillable * spillable)
     {
         return reservation->getSpillCandidateBytes(spillable) > 0;
     });
