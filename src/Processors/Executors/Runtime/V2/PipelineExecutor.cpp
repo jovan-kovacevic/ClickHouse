@@ -50,7 +50,7 @@ PipelineExecutor::PipelineExecutor(std::shared_ptr<Processors> processors_, Quer
 PipelineExecutor::~PipelineExecutor()
 {
     if (spiller)
-        spiller->finish();
+        spiller->unregisterAll();
 
     if (process_list_element)
         process_list_element->removePipelineExecutor(this);
@@ -92,8 +92,8 @@ void PipelineExecutor::finish()
     is_finished = true;
 
     const auto exception = pool->getException();
-    spiller->finish();
-    profiler->finish(*processors, exception);
+    spiller->unregisterAll();
+    profiler->reportRemaining(*processors, exception);
     if (exception)
         std::rethrow_exception(exception);
 
@@ -109,7 +109,7 @@ void PipelineExecutor::finish()
         case IProcessor::CancelReason::Unknown:
         case IProcessor::CancelReason::CancelledByUser:
         case IProcessor::CancelReason::Exception:
-            pool->finish();
+            pool->release();
             return;
     }
 
@@ -118,7 +118,7 @@ void PipelineExecutor::finish()
 
     syncMemoryReservation(options);
     pipeline->finish();
-    pool->finish();
+    pool->release();
 }
 
 void PipelineExecutor::execute(size_t num_threads, bool concurrency_control)

@@ -47,7 +47,7 @@ ProcessorsProfiler::ProcessorsProfiler(const ExecutionOptions & options_, size_t
         options.step_profiler->markExecutionStarted();
 }
 
-void ProcessorsProfiler::finish(const Processors & left, std::exception_ptr exception) noexcept
+void ProcessorsProfiler::reportRemaining(const Processors & left, std::exception_ptr exception) noexcept
 {
     try
     {

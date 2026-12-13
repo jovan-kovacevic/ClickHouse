@@ -28,7 +28,7 @@ ProcessorsSpiller::ProcessorsSpiller(const ExecutionOptions & options_, const Pr
     registerProcessors(processors);
 }
 
-void ProcessorsSpiller::finish()
+void ProcessorsSpiller::unregisterAll()
 {
     if (!reservation)
         return;

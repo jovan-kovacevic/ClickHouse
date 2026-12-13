@@ -66,7 +66,7 @@ public:
 
     void stop();
     void join();
-    void finish();
+    void release();
 
     [[nodiscard]] std::exception_ptr getException() const;
     [[nodiscard]] Metrics getMetrics() const;

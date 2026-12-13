@@ -248,7 +248,7 @@ void WorkerPool::join()
     }
 }
 
-void WorkerPool::finish()
+void WorkerPool::release()
 {
     spill_requests.stopListening();
     single_slot.reset();
