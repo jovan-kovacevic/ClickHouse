@@ -44,6 +44,12 @@ bool canNameProcessor(const Exception & exception)
     throw named; /// NOLINT
 }
 
+void setStatus(ExecutingProcessor & owner, ExecutingProcessor::Status status)
+{
+    if (owner.status.load() != status)
+        owner.status.store(status);
+}
+
 }
 
 void ProcessorRunner::runPrepare(ExecutingProcessor & picked)
@@ -55,8 +61,7 @@ void ProcessorRunner::runPrepare(ExecutingProcessor & picked)
 
     bool picked_continues = false;
     {
-        auto round_lock = picked.lockRound();
-        picked.status.store(ExecutingProcessor::Status::Idle);
+        auto round_lock = lockRound(picked);
         picked_continues = prepareRound(picked, std::move(round_lock));
     }
 
@@ -157,7 +162,7 @@ void ProcessorRunner::visitNeighbour(PortT & neighbour)
     if (owner.status.load() == ExecutingProcessor::Status::Finished)
         return;
 
-    auto round_lock = owner.lockRound();
+    auto round_lock = lockRound(owner);
     owner.incoming_updates.push(neighbour);
 
     switch (owner.status.load())
@@ -181,7 +186,7 @@ void ProcessorRunner::visitNeighbour(PortT & neighbour)
 
 void ProcessorRunner::notifyOwner(ExecutingProcessor & owner)
 {
-    auto round_lock = owner.lockRound();
+    auto round_lock = lockRound(owner);
     switch (owner.status.load())
     {
         case ExecutingProcessor::Status::Idle:
@@ -222,25 +227,26 @@ bool ProcessorRunner::prepareRound(ExecutingProcessor & owner, std::unique_lock<
     {
         case IProcessor::Status::NeedData:
         case IProcessor::Status::PortFull:
+            setStatus(owner, ExecutingProcessor::Status::Idle);
             return false;
 
         case IProcessor::Status::Finished:
-            owner.status.store(ExecutingProcessor::Status::Finished);
+            setStatus(owner, ExecutingProcessor::Status::Finished);
             finished_processors.push_back(&processor);
             return false;
 
         case IProcessor::Status::Ready:
             if (spiller.shouldSpill(processor))
-                owner.status.store(ExecutingProcessor::Status::Spill);
+                setStatus(owner, ExecutingProcessor::Status::Spill);
             else
-                owner.status.store(ExecutingProcessor::Status::Work);
+                setStatus(owner, ExecutingProcessor::Status::Work);
             return true;
 
         case IProcessor::Status::Async:
         {
 #if defined(OS_LINUX) || defined(OS_DARWIN)
             auto [fd, events, timeout_ms] = processor.scheduleForEvent();
-            owner.status.store(ExecutingProcessor::Status::Async);
+            setStatus(owner, ExecutingProcessor::Status::Async);
             poll_requests.push_back(PollRequest{.processor = &owner, .fd = fd, .events = events, .timeout_ms = timeout_ms});
             return false;
 #else
@@ -249,19 +255,28 @@ bool ProcessorRunner::prepareRound(ExecutingProcessor & owner, std::unique_lock<
         }
 
         case IProcessor::Status::UpdatePipeline:
-            owner.status.store(ExecutingProcessor::Status::UpdatePipeline);
+            setStatus(owner, ExecutingProcessor::Status::UpdatePipeline);
             return true;
     }
 }
 
-ProcessorRunner::ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_)
+ProcessorRunner::ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, bool is_only_runner_)
     : pipeline(pipeline_)
     , accessor(pipeline.getAccessor())
     , profiler(profiler_)
     , spiller(spiller_)
     , options(options_)
     , worker_id(worker_id_)
+    , is_only_runner(is_only_runner_)
 {
+}
+
+std::unique_lock<Wyrd::Mutex> ProcessorRunner::lockRound(ExecutingProcessor & owner) const
+{
+    if (is_only_runner)
+        return std::unique_lock(owner.round_mutex, std::defer_lock);
+    else
+        return owner.lockRound();
 }
 
 void ProcessorRunner::run(ExecutingProcessor & picked)

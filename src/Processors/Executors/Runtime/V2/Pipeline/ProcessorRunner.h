@@ -30,9 +30,10 @@ class ProcessorRunner
     void visitNeighbour(PortT & neighbour);
     void notifyOwner(ExecutingProcessor & owner);
     bool prepareRound(ExecutingProcessor & owner, std::unique_lock<Wyrd::Mutex> round_lock);
+    [[nodiscard]] std::unique_lock<Wyrd::Mutex> lockRound(ExecutingProcessor & owner) const;
 
 public:
-    ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_);
+    ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, bool is_only_runner_);
 
     void run(ExecutingProcessor & picked);
     [[nodiscard]] const VectorWithMemoryTracking<ExecutingProcessor *> & getRunnable() const;
@@ -46,6 +47,7 @@ private:
     ProcessorsSpiller & spiller;
     const ExecutionOptions & options;
     const size_t worker_id;
+    const bool is_only_runner;
 
     /// Graph prepare temporary data.
     VectorWithMemoryTracking<ExecutingProcessor *> runnable;

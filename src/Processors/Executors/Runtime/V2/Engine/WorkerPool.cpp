@@ -144,6 +144,9 @@ void WorkerPool::fail(std::exception_ptr exception_)
 
 WakeOutcome WorkerPool::wakeWorker()
 {
+    if (max_threads == 1)
+        return WakeOutcome::AllBusy;
+
     if (coordinator.hasStealer())
         return WakeOutcome::Skipped;
 
