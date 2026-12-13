@@ -45,8 +45,9 @@ void reportReadProgress(const ExecutionOptions & options, IProcessor & processor
     if (progress->counters.total_bytes)
         options.read_progress_callback->addTotalBytes(progress->counters.total_bytes);
 
-    if (!options.read_progress_callback->onProgress(progress->counters.read_rows, progress->counters.read_bytes, progress->limits))
-        processor.cancel();
+    if (progress->counters.read_rows != 0 || progress->counters.read_bytes != 0)
+        if (!options.read_progress_callback->onProgress(progress->counters.read_rows, progress->counters.read_bytes, progress->limits))
+            processor.cancel();
 }
 
 }
