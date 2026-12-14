@@ -4,6 +4,7 @@
 #include <Common/Wyrd/Facade/Invariants.h>
 #include <base/scope_guard.h>
 
+#include <algorithm>
 #include <mutex>
 #include <shared_mutex>
 #include <utility>
@@ -59,10 +60,10 @@ void ProcessorRunner::runPrepare(ExecutingProcessor & target)
     pending_inputs.clear();
     pending_outputs.clear();
 
-    bool is_runnable = false;
     {
         auto round_lock = lockRound(target);
-        is_runnable = prepareRound(target, std::move(round_lock));
+        if (prepareRound(target, std::move(round_lock)))
+            runnable.push_back(&target);
     }
 
     while (!pending_outputs.empty() || !pending_inputs.empty())
@@ -82,8 +83,7 @@ void ProcessorRunner::runPrepare(ExecutingProcessor & target)
         }
     }
 
-    if (is_runnable)
-        runnable.push_back(&target);
+    std::ranges::reverse(runnable);
 }
 
 void ProcessorRunner::runWork(ExecutingProcessor & target)
