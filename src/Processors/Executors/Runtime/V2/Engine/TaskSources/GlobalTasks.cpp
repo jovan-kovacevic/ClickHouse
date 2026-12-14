@@ -16,13 +16,13 @@ GlobalTasks::GlobalTasks(size_t capacity)
     Wyrd::setName(count, "global_tasks.count");
 }
 
-void GlobalTasks::pushMany(std::span<ExecutingProcessor * const> many)
+void GlobalTasks::pushMany(std::span<ExecutingProcessor * const> tasks)
 {
-    if (many.empty())
+    if (tasks.empty())
         return;
 
     std::lock_guard lock(mutex);
-    entries.insert(entries.end(), many.begin(), many.end());
+    entries.insert(entries.end(), tasks.begin(), tasks.end());
     count.store(entries.size());
 }
 

@@ -12,7 +12,7 @@ PeriodicTimer::PeriodicTimer(UInt64 period_ns_)
 {
 }
 
-bool PeriodicTimer::hasElapsed()
+bool PeriodicTimer::checkAndRestart()
 {
     const UInt64 now_ns = Wyrd::monotonicNanoseconds();
     if (now_ns < last_ns + period_ns)

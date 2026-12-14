@@ -14,7 +14,7 @@ class PeriodicTimer
 public:
     explicit PeriodicTimer(UInt64 period_ns_);
 
-    bool hasElapsed();
+    bool checkAndRestart();
 
 private:
     const UInt64 period_ns;

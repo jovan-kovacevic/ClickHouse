@@ -52,17 +52,17 @@ void setStage(ExecutingProcessor & owner, ExecutingProcessor::Stage stage)
 
 }
 
-void ProcessorRunner::runPrepare(ExecutingProcessor & picked)
+void ProcessorRunner::runPrepare(ExecutingProcessor & target)
 {
     const std::shared_lock lock(accessor);
 
     pending_inputs.clear();
     pending_outputs.clear();
 
-    bool picked_is_runnable = false;
+    bool is_runnable = false;
     {
-        auto round_lock = lockRound(picked);
-        picked_is_runnable = prepareRound(picked, std::move(round_lock));
+        auto round_lock = lockRound(target);
+        is_runnable = prepareRound(target, std::move(round_lock));
     }
 
     while (!pending_outputs.empty() || !pending_inputs.empty())
@@ -82,13 +82,13 @@ void ProcessorRunner::runPrepare(ExecutingProcessor & picked)
         }
     }
 
-    if (picked_is_runnable)
-        runnable.push_back(&picked);
+    if (is_runnable)
+        runnable.push_back(&target);
 }
 
-void ProcessorRunner::runWork(ExecutingProcessor & picked)
+void ProcessorRunner::runWork(ExecutingProcessor & target)
 {
-    IProcessor & processor = *picked.processor;
+    IProcessor & processor = *target.processor;
 
     profiler.startTask(worker_id, processor);
     SCOPE_EXIT({ profiler.finishTask(worker_id, processor); });
@@ -105,9 +105,9 @@ void ProcessorRunner::runWork(ExecutingProcessor & picked)
     }
 }
 
-void ProcessorRunner::runSpill(ExecutingProcessor & picked)
+void ProcessorRunner::runSpill(ExecutingProcessor & target)
 {
-    IProcessor & processor = *picked.processor;
+    IProcessor & processor = *target.processor;
 
     profiler.startTask(worker_id, processor);
     SCOPE_EXIT({ profiler.finishTask(worker_id, processor); });
@@ -122,17 +122,17 @@ void ProcessorRunner::runSpill(ExecutingProcessor & picked)
     }
 }
 
-void ProcessorRunner::runAsyncReady(ExecutingProcessor & picked)
+void ProcessorRunner::runAsyncReady(ExecutingProcessor & target)
 {
-    picked.processor->onAsyncJobReady();
-    picked.stage.store(ExecutingProcessor::Stage::Work);
+    target.processor->onAsyncJobReady();
+    target.stage.store(ExecutingProcessor::Stage::Work);
 }
 
-void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & picked)
+void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & target)
 {
     const std::unique_lock lock(accessor);
 
-    IProcessor & processor = *picked.processor;
+    IProcessor & processor = *target.processor;
     processor.updatePipeline(update);
 
     /// TODO: move to callers (do that in processor implementations).
@@ -141,7 +141,7 @@ void ProcessorRunner::runUpdatePipeline(ExecutingProcessor & picked)
             added->inheritQueryPlanStepFromParent(processor, processor.getQueryPlanStepGroup());
 
     spiller.registerProcessors(update.to_add);
-    const auto added_processors = pipeline.applyUpdate(picked, update);
+    const auto added_processors = pipeline.applyUpdate(target, update);
     for (auto * added_processor : added_processors)
         notifyOwner(*added_processor);
 
@@ -283,38 +283,38 @@ ProcessorRunner::ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfil
 {
 }
 
-void ProcessorRunner::run(ExecutingProcessor & picked)
+void ProcessorRunner::run(ExecutingProcessor & target)
 {
     runnable.clear();
     poll_requests.clear();
     finished_processors.clear();
 
-    switch (picked.stage.load())
+    switch (target.stage.load())
     {
         case ExecutingProcessor::Stage::Prepare:
-            runPrepare(picked);
+            runPrepare(target);
             break;
         case ExecutingProcessor::Stage::Work:
-            runWork(picked);
-            runPrepare(picked);
+            runWork(target);
+            runPrepare(target);
             break;
         case ExecutingProcessor::Stage::Spill:
-            runSpill(picked);
-            runPrepare(picked);
+            runSpill(target);
+            runPrepare(target);
             break;
         case ExecutingProcessor::Stage::AsyncReady:
-            runAsyncReady(picked);
-            runWork(picked);
-            runPrepare(picked);
+            runAsyncReady(target);
+            runWork(target);
+            runPrepare(target);
             break;
         case ExecutingProcessor::Stage::UpdatePipeline:
-            runUpdatePipeline(picked);
-            runPrepare(picked);
+            runUpdatePipeline(target);
+            runPrepare(target);
             break;
         case ExecutingProcessor::Stage::Idle:
         case ExecutingProcessor::Stage::Async:
         case ExecutingProcessor::Stage::Finished:
-            Wyrd::abort("Processor {} was picked while not scheduled", picked.processor->getName());
+            Wyrd::abort("Processor {} is run while not scheduled", target.processor->getName());
     }
 }
 

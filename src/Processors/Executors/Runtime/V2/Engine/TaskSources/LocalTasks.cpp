@@ -59,13 +59,13 @@ LocalTasks::LocalTasks(std::string name)
         Wyrd::setName(buffer[index].value, "{}.slot[{}]", name, index);
 }
 
-UInt32 NO_SANITIZE_UNSIGNED_OVERFLOW LocalTasks::pushMany(std::span<ExecutingProcessor * const> many)
+UInt32 NO_SANITIZE_UNSIGNED_OVERFLOW LocalTasks::pushMany(std::span<ExecutingProcessor * const> tasks)
 {
     const UInt32 current_head = head.load();
     const auto [tail, taken] = unpackBounds(bounds.load());
-    const UInt32 count = std::min(static_cast<UInt32>(many.size()), capacity - (current_head - tail));
+    const UInt32 count = std::min(static_cast<UInt32>(tasks.size()), capacity - (current_head - tail));
     for (UInt32 offset = 0; offset < count; ++offset)
-        setSlot(buffer, current_head + offset, many[offset]);
+        setSlot(buffer, current_head + offset, tasks[offset]);
 
     head.store(current_head + count);
     return count;

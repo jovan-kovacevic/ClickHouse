@@ -17,7 +17,7 @@ class WorkerSlot
 public:
     WorkerSlot(AcquiredSlotPtr slot_, MemoryReservation * memory_reservation_, MemoryTracker * memory_tracker_);
 
-    bool keepRunning();
+    bool shouldStop();
 
 private:
     AcquiredSlotPtr slot;

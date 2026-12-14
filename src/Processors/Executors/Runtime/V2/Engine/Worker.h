@@ -23,7 +23,7 @@ class WorkerPool;
 class Worker
 {
     /// Search.
-    bool keepRunning(WorkerSlot & slot, std::atomic_bool * yield_flag);
+    bool shouldStop(WorkerSlot & slot, std::atomic_bool * yield_flag);
     ExecutingProcessor * pick(WorkerSlot & slot, std::atomic_bool * yield_flag);
     ExecutingProcessor * tryPick();
     ExecutingProcessor * takeLifo();

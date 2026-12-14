@@ -17,7 +17,7 @@ namespace Runtime::V2
 /// Decides when processors submitted for removal may leave the pipeline.
 class ProcessorsLifecycle
 {
-    struct Group
+    struct PendingFinishGroup
     {
         Processors processors;
         size_t unfinished = 0;
@@ -35,8 +35,8 @@ public:
 
 private:
     mutable Wyrd::Mutex mutex;
-    ListWithMemoryTracking<Group> groups;
-    UnorderedMapWithMemoryTracking<const IProcessor *, Group *> pending_finish_groups;
+    ListWithMemoryTracking<PendingFinishGroup> groups;
+    UnorderedMapWithMemoryTracking<const IProcessor *, PendingFinishGroup *> pending_finish_groups;
     UnorderedSetWithMemoryTracking<const IProcessor *> finished_processors;
     Wyrd::Atomic<size_t> ready_groups{0};
     Wyrd::Atomic<size_t> finished_total{0};

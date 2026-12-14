@@ -28,19 +28,6 @@ ProcessorsSpiller::ProcessorsSpiller(const ExecutionOptions & options_, const Pr
     registerProcessors(processors);
 }
 
-void ProcessorsSpiller::unregisterAll()
-{
-    if (!reservation)
-        return;
-
-    for (const auto & [processor, spillables] : registered)
-        for (const auto * spillable : spillables)
-            reservation->unregisterSpillable(spillable, processor);
-
-    registered.clear();
-    reservation = nullptr;
-}
-
 void ProcessorsSpiller::registerProcessors(const Processors & processors)
 {
     if (!reservation)
@@ -76,6 +63,12 @@ void ProcessorsSpiller::unregisterProcessors(const VectorWithMemoryTracking<IPro
 
         registered.erase(it);
     }
+}
+
+void ProcessorsSpiller::unregisterAll()
+{
+    unregisterProcessors(registered | std::views::keys | std::ranges::to<VectorWithMemoryTracking<IProcessor *>>());
+    reservation = nullptr;
 }
 
 VectorWithMemoryTracking<IProcessor *> ProcessorsSpiller::findCandidates()

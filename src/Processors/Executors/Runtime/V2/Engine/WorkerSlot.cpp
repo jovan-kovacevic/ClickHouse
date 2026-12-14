@@ -19,21 +19,21 @@ WorkerSlot::WorkerSlot(AcquiredSlotPtr slot_, MemoryReservation * memory_reserva
         lease->startConsumption();
 }
 
-bool WorkerSlot::keepRunning()
+bool WorkerSlot::shouldStop()
 {
     if (!lease && !memory_reservation)
-        return true;
+        return false;
 
-    if (!timer.hasElapsed())
-        return true;
+    if (!timer.checkAndRestart())
+        return false;
 
     if (lease && !lease->renew())
-        return false;
+        return true;
 
     if (memory_reservation && memory_tracker)
         memory_reservation->syncWithMemoryTracker(memory_tracker);
 
-    return true;
+    return false;
 }
 
 }

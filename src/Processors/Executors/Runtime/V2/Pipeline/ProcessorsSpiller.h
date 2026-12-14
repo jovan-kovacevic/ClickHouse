@@ -22,9 +22,9 @@ public:
     ProcessorsSpiller(const ExecutionOptions & options_, const Processors & processors);
 
     /// Pipeline
-    void unregisterAll();
     void registerProcessors(const Processors & processors);
     void unregisterProcessors(const VectorWithMemoryTracking<IProcessor *> & finished);
+    void unregisterAll();
     VectorWithMemoryTracking<IProcessor *> findCandidates();
 
     /// Processors

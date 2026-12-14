@@ -19,7 +19,7 @@ class GlobalTasks
 public:
     explicit GlobalTasks(size_t capacity);
 
-    void pushMany(std::span<ExecutingProcessor * const> many);
+    void pushMany(std::span<ExecutingProcessor * const> tasks);
     size_t popMany(std::span<ExecutingProcessor *> out, size_t sharers);
     [[nodiscard]] size_t size() const;
 

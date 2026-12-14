@@ -20,11 +20,11 @@ namespace Runtime::V2
 class ProcessorRunner
 {
     /// Processor syscalls.
-    void runPrepare(ExecutingProcessor & picked);
-    void runWork(ExecutingProcessor & picked);
-    void runSpill(ExecutingProcessor & picked);
-    void runAsyncReady(ExecutingProcessor & picked);
-    void runUpdatePipeline(ExecutingProcessor & picked);
+    void runPrepare(ExecutingProcessor & target);
+    void runWork(ExecutingProcessor & target);
+    void runSpill(ExecutingProcessor & target);
+    void runAsyncReady(ExecutingProcessor & target);
+    void runUpdatePipeline(ExecutingProcessor & target);
 
     /// Helper methods.
     template <class PortT>
@@ -36,7 +36,7 @@ class ProcessorRunner
 public:
     ProcessorRunner(ExecutingPipeline & pipeline_, ProcessorsProfiler & profiler_, ProcessorsSpiller & spiller_, const ExecutionOptions & options_, size_t worker_id_, size_t max_workers_);
 
-    void run(ExecutingProcessor & picked);
+    void run(ExecutingProcessor & target);
     [[nodiscard]] const VectorWithMemoryTracking<ExecutingProcessor *> & getRunnable() const;
     [[nodiscard]] const VectorWithMemoryTracking<PollRequest> & getPollRequests() const;
     [[nodiscard]] const VectorWithMemoryTracking<IProcessor *> & getFinishedProcessors() const;

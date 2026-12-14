@@ -69,31 +69,31 @@ Worker::Worker(WorkerPool & pool_, ProcessorsProfiler & profiler_, ProcessorsSpi
     Wyrd::setName(park_futex, "worker[{}].park_futex", worker_id);
 }
 
-bool Worker::keepRunning(WorkerSlot & slot, std::atomic_bool * yield_flag)
+bool Worker::shouldStop(WorkerSlot & slot, std::atomic_bool * yield_flag)
 {
-    if (!slot.keepRunning() || pool.coordinator.isStopped())
-        return false;
+    if (slot.shouldStop())
+        return true;
+
+    if (pool.coordinator.isStopped())
+        return true;
 
     if (yield_flag && yield_flag->load())
-        return false;
+        return true;
 
     if (pool.options.process_list_element && !pool.options.process_list_element->checkTimeLimitSoft())
     {
         pool.pipeline.cancel(IProcessor::CancelReason::CancelledByTimeout);
         pool.coordinator.stop();
-        return false;
+        return true;
     }
 
-    return true;
+    return false;
 }
 
 ExecutingProcessor * Worker::pick(WorkerSlot & slot, std::atomic_bool * yield_flag)
 {
-    while (true)
+    while (!shouldStop(slot, yield_flag))
     {
-        if (!keepRunning(slot, yield_flag))
-            return nullptr;
-
         if (auto * picked = tryPick())
             return picked;
 
@@ -138,13 +138,15 @@ ExecutingProcessor * Worker::pick(WorkerSlot & slot, std::atomic_bool * yield_fl
             pool.coordinator.stopParking(worker_id);
         }
     }
+
+    return nullptr;
 }
 
 ExecutingProcessor * Worker::tryPick()
 {
     pick_sequence += 1;
 
-    if (pool.async_requests.size() > 0 && poll_timer.hasElapsed())
+    if (pool.async_requests.size() > 0 && poll_timer.checkAndRestart())
     {
         metrics.polls += 1;
         if (const size_t fired = pool.async_requests.tryPopFired(tmp_buffer))
@@ -347,6 +349,7 @@ void Worker::handOver()
             moved += count;
         }
     }
+
     if (moved > 0)
         wakeWorker();
 }

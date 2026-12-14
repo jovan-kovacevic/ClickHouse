@@ -30,7 +30,7 @@ public:
 
     explicit LocalTasks(std::string name);
 
-    UInt32 pushMany(std::span<ExecutingProcessor * const> many);
+    UInt32 pushMany(std::span<ExecutingProcessor * const> tasks);
 
     ExecutingProcessor * pop();
     UInt32 steal(std::span<ExecutingProcessor *> out);

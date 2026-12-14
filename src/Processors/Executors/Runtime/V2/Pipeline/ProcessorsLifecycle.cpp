@@ -19,7 +19,7 @@ void ProcessorsLifecycle::submitForRemoval(const Processors & processors)
 {
     std::lock_guard lock(mutex);
 
-    Group & group = groups.emplace_back();
+    PendingFinishGroup & group = groups.emplace_back();
     group.processors = processors;
 
     for (const auto & processor : group.processors)
@@ -54,7 +54,7 @@ void ProcessorsLifecycle::markFinished(const VectorWithMemoryTracking<IProcessor
             continue;
         }
 
-        Group & group = *it->second;
+        PendingFinishGroup & group = *it->second;
         group.unfinished -= 1;
         pending_finish_groups.erase(it);
 
